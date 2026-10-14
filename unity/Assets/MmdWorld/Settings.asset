@@ -18,7 +18,7 @@ MonoBehaviour:
   slotAvatars: []
   vrHeadFollowsDance: 1
   faceOverFx: 1
-  driveWhileDancing: 1
+  driveWhileDancing: 0
   driveSpeed: 1.5
   driveRadius: 4
   autoAddSongs: 0

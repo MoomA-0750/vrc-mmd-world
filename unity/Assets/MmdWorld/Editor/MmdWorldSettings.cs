@@ -30,8 +30,8 @@ namespace MmdWorld.EditorTools
         [Tooltip("踊っている間、アバターの FX レイヤーを止めて、MMD の表情を出すか（初期は入れる）。FX が表情を上書きするアバターでも表情が動く。FX にある服の切り替えなども、踊っている間は止まる")]
         public bool faceOverFx = true;
 
-        [Tooltip("踊っている間も、スティック・WASD で自分の枠ごと動けるようにするか（初期は入れる）。動いた分は全員に同期され、VR の視点も一緒に動く")]
-        public bool driveWhileDancing = true;
+        [Tooltip("踊っている間も、スティック・WASD で自分の枠ごと動き、動いた先で踊り続けられるようにするか（初期は切る）。動いた分は全員に同期され、VR の視点も一緒に動く")]
+        public bool driveWhileDancing = false;
 
         [Tooltip("踊りながら動く速さ（メートル/秒）")]
         [Range(0.2f, 4f)] public float driveSpeed = 1.5f;

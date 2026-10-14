@@ -18548,7 +18548,7 @@ MonoBehaviour:
   inPlaceLabels:
   - {fileID: 1632676897}
   - {fileID: 668336712}
-  driveWhileDancing: 1
+  driveWhileDancing: 0
   driveSpeed: 1.5
   driveRadius: 4
   segmentTimes:

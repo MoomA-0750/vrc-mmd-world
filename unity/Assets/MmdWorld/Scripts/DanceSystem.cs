@@ -186,7 +186,12 @@ namespace MmdWorld
                 if (previewDancers[i] != null) _previewBase[i] = previewDancers[i].transform.position;
             ShowIdle();
             ApplyInPlace();
-            if (autoTestDelay > 0f) SendCustomEventDelayedSeconds(nameof(_AutoTest), autoTestDelay);
+            if (autoTestDelay > 0f)
+            {
+                // 自動確認では、入った直後から位置を記録する（ほかの人の手元でアバターが浮いて見えるかを、着替えの前から見る）
+                _AutoTestLogPosition();
+                SendCustomEventDelayedSeconds(nameof(_AutoTest), autoTestDelay);
+            }
         }
 
         int _autoTestWaits;
@@ -201,7 +206,6 @@ namespace MmdWorld
                 SendCustomEventDelayedSeconds(nameof(_AutoTest), 5f);
                 return;
             }
-            _AutoTestLogPosition();
             // 複数のクライアントで試すときは、最初に入った人だけが踊る。ほかの人は枠1の正面から見る
             if (!Networking.IsMaster)
             {
@@ -258,6 +262,14 @@ namespace MmdWorld
                 + " キー " + (Input.GetKey(KeyCode.W) ? "W" : "") + (Input.GetKey(KeyCode.A) ? "A" : "") + (Input.GetKey(KeyCode.S) ? "S" : "") + (Input.GetKey(KeyCode.D) ? "D" : "")
                 + " 軸 " + Input.GetAxisRaw("Horizontal").ToString("F1") + "," + Input.GetAxisRaw("Vertical").ToString("F1");
             line += " / 曲 " + (_playing ? CurrentTime().ToString("F1") : "-");
+            // 全員の、足元と腰の高さ（ほかの人の手元でアバターが浮いて見えるかの確かめ）
+            var players = VRCPlayerApi.GetPlayers(new VRCPlayerApi[VRCPlayerApi.GetPlayerCount()]);
+            foreach (var p in players)
+            {
+                if (!Utilities.IsValid(p)) continue;
+                line += " / 人 " + p.playerId + (p.isLocal ? "(自分)" : "") + " 足元 " + p.GetPosition().y.ToString("F2") + " 腰 " + p.GetBonePosition(HumanBodyBones.Hips).y.ToString("F2")
+                    + " 目 " + p.GetAvatarEyeHeightAsMeters().ToString("F2");
+            }
             Debug.Log(line);
             SendCustomEventDelayedSeconds(nameof(_AutoTestLogPosition), 2f);
         }

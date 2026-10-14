@@ -253,6 +253,10 @@ namespace MmdWorld.EditorTools
                         Check(FxWeight(system.segmentControllers[0]) == 0f && FxWeight(system.lagInPlaceControllers[0]) == 0f && FxWeight(system.restoreControllers[0]) == 1f,
                               "踊りの Controller はアバターの FX の重みを 0 にし、降りる前の Controller で 1 に戻す");
                     }
+                    // 降りる前に座り直すのは、枠ごとの戻す専用のステーション（Controller を組み立てで入れたまま、誰の手元でも差し替えない）
+                    if (system.restoreControllers.Length > 0)
+                        Check(slots.All(s => s.restoreStation != null && s.restoreStation.animatorController == system.restoreControllers[0] && !s.stations.Contains(s.restoreStation)),
+                              "どの枠にも、戻す Controller が入ったままの、戻す専用のステーションがある");
                     Check(system.lagControllers.Concat(system.lagInPlaceControllers).Cast<UnityEditor.Animations.AnimatorController>()
                           .All(c => c.layers[0].stateMachine.defaultState.cycleOffset < 1f), "遅れを取り戻す版は曲の終わりを越えない");
                 }

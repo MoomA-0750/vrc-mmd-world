@@ -163,9 +163,11 @@ namespace MmdWorld.EditorTools
             audio.spatialBlend = 0f;
             var system = UdonSharpUndo.AddComponent<DanceSystem>(systemGo);
 
+            // 降りる前に座り直す Controller（トラッキングと FX の重みを戻す）。枠ごとの戻す専用のステーションに入れる
+            var restore = BuildRestoreController();
             var slots = new List<DanceSlot>();
             for (int i = 0; i < _slotCount; i++)
-                slots.Add(BuildSlot(i, system, segmentControllers.Count > 0 ? segmentControllers[0] : null));
+                slots.Add(BuildSlot(i, system, segmentControllers.Count > 0 ? segmentControllers[0] : null, restore));
 
             var previewAnimators = BuildPreviewDancers(settings.previewDancers, mannequin, previewController, stageWidth);
             var slotAvatars = BuildSlotAvatars(settings.slotAvatars, previewController);
@@ -221,7 +223,6 @@ namespace MmdWorld.EditorTools
             system.tabletStatusText = tabletUi.status;
             system.tablet = tablet;
             // 1つだけの変数に AnimatorController を入れると、VRChat でワールドを読み込めなくなった（エディタの型のまま保存されるらしい）。区切りの Controller と同じく配列で渡す
-            var restore = BuildRestoreController();
             system.restoreControllers = restore != null ? new RuntimeAnimatorController[] { restore } : new RuntimeAnimatorController[0];
             system.seekBars = new[] { panelUi.seekBar, tabletUi.seekBar };
             // 操作の権限（マスターは管理、ほかの人は初期は操作。左の一覧の見出しを押すと「人と権限」になる）
@@ -574,7 +575,7 @@ namespace MmdWorld.EditorTools
             // 客席の後ろの鏡は、本人の希望で置かない（2026-10-02）
         }
 
-        static DanceSlot BuildSlot(int index, DanceSystem system, RuntimeAnimatorController firstController)
+        static DanceSlot BuildSlot(int index, DanceSystem system, RuntimeAnimatorController firstController, RuntimeAnimatorController restoreController)
         {
             var root = new GameObject("Slot" + (index + 1));
             float x = (index - (_slotCount - 1) * 0.5f) * SlotSpacing;
@@ -598,13 +599,19 @@ namespace MmdWorld.EditorTools
             var slot = UdonSharpUndo.AddComponent<DanceSlot>(pad);
             UdonSharpEditorUtility.GetBackingUdonBehaviour(slot).interactText = "ここで踊る / やめる";
 
-            // ステーションは枠に2つ（A と B）。Controller は曲と区切りに合わせて DanceSystem が差し替え、シークでは交互に乗り換える。
+            // 踊るステーションは枠に2つ（A と B）。Controller は曲と区切りに合わせて DanceSystem が差し替え、シークでは交互に乗り換える。
             // 2つとも同じ親の下に置く（親は曲の間は動かさない。複数人のモーションではステージの中央へ置く）
             var stationRoot = new GameObject("Stations");
             stationRoot.transform.SetParent(root.transform, false);
             var stationList = new List<VRCStation>();
-            foreach (string stationName in new[] { "StationA", "StationB" })
+            VRCStation restoreStation = null;
+            // 3つ目は降りる前に座り直す、戻す専用のステーション（Controller は組み立てで決めたまま、誰の手元でも差し替えない）。
+            // A・B の Controller は各自の手元で DanceSystem が差し替えるので、A・B のどちらかに戻す Controller を入れても、ほかの人の手元では踊りの Controller のまま
+            // （FX の重みが 0 のまま残り、ほかの人からは服の切り替えなどが効かなく見えた。2026-10-14）
+            foreach (string stationName in new[] { "StationA", "StationB", "StationRestore" })
             {
+                bool isRestore = stationName == "StationRestore";
+                if (isRestore && restoreController == null) continue;
                 var stationGo = new GameObject(stationName);
                 stationGo.transform.SetParent(stationRoot.transform, false);
                 var station = stationGo.AddComponent<VRCStation>();
@@ -614,10 +621,11 @@ namespace MmdWorld.EditorTools
                 station.canUseStationFromStation = true;
                 // 歩く操作で降りないようにする（踊っている間は、スティック・WASD で DanceSystem が枠ごと動かす）。降りるのは枠の台・タブレットの「踊る / やめる」・停止から
                 station.disableStationExit = true;
-                station.animatorController = firstController;
+                station.animatorController = isRestore ? restoreController : firstController;
                 station.stationEnterPlayerLocation = stationGo.transform;
                 station.stationExitPlayerLocation = root.transform;
-                stationList.Add(station);
+                if (isRestore) restoreStation = station;
+                else stationList.Add(station);
                 // 誰が入った・出たかを DanceSystem に知らせる（座らせていないのに入ったら降ろす）
                 var events = UdonSharpUndo.AddComponent<DanceStation>(stationGo);
                 events.system = system;
@@ -632,6 +640,7 @@ namespace MmdWorld.EditorTools
 
             slot.system = system;
             slot.stations = stationList.ToArray();
+            slot.restoreStation = restoreStation;
             slot.stationRoot = stationRoot.transform;
             slot.label = label;
             slot.pad = pad.GetComponent<Renderer>();

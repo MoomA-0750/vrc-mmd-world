@@ -1194,8 +1194,9 @@ namespace MmdWorld
         }
 
         /// <summary>
-        /// 自分をステーションから降ろす。VR ではステーションの Controller が VRC Animator Tracking Control で全身を踊りに任せているので、
-        /// そのまま降りるとトラッキングが戻らない。先にもう一方のステーションへ、トラッキングを戻すだけの Controller で乗り換え、少し待ってから降りる。
+        /// 自分をステーションから降ろす。VR ではステーションの Controller が VRC Animator Tracking Control で全身を踊りに任せ、FX の重みを 0 にしているので、
+        /// そのまま降りるとトラッキングも FX も戻らない。先に同じ枠の戻す専用のステーションへ乗り換え、少し待ってから降りる。
+        /// 戻す専用のステーションの Controller は誰の手元でも同じ（A・B は各自の手元で差し替わる）。ただし FX の重みは、ほかの人の手元では戻らなかった（docs/decisions.md 2026-10-14）。
         /// </summary>
         void LeaveLocalStation()
         {
@@ -1203,12 +1204,10 @@ namespace MmdWorld
             var station = _localStation;
             _localStation = null;
             _switchPending = false;
-            var other = OtherStation(station);
-            var restore = restoreControllers != null && restoreControllers.Length > 0 ? restoreControllers[0] : null;
-            if (restore != null && other != null)
+            var other = RestoreStationFor(station);
+            if (other != null)
             {
-                Debug.Log("[MmdWorld] トラッキングを戻してから降りる");
-                other.animatorController = restore;
+                Debug.Log("[MmdWorld] トラッキングと FX を戻してから降りる");
                 _restoreStation = other;
                 other.UseStation(Networking.LocalPlayer);
                 SendCustomEventDelayedSeconds(nameof(_FinishLeave), restoreSeconds);
@@ -1227,14 +1226,14 @@ namespace MmdWorld
             station.ExitStation(Networking.LocalPlayer);
         }
 
-        /// <summary>同じ枠のもう一方のステーション。</summary>
-        VRCStation OtherStation(VRCStation station)
+        /// <summary>同じ枠の、戻す専用のステーション（無ければ null）。</summary>
+        VRCStation RestoreStationFor(VRCStation station)
         {
             foreach (var slot in slots)
             {
                 if (slot == null) continue;
                 for (int i = 0; i < slot.StationCount(); i++)
-                    if (slot.GetStation(i) == station) return slot.GetStation(1 - i);
+                    if (slot.GetStation(i) == station) return slot.GetRestoreStation();
             }
             return null;
         }

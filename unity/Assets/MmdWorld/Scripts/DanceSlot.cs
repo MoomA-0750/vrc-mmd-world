@@ -16,6 +16,8 @@ namespace MmdWorld
         public DanceSystem system;
         [Tooltip("この枠のステーション2つ（A と B）。シークでは今座っていない方に Controller を入れ、降りずに乗り換える（降りると一瞬立ち姿勢が見えるため）")]
         public VRCStation[] stations;
+        [Tooltip("降りる前に座り直す、戻す専用のステーション（トラッキングと FX の重みを戻す Controller が入ったまま。差し替えない）。無ければ null")]
+        public VRCStation restoreStation;
         [Tooltip("ステーションの親。踊りの軌跡どおりに DanceSystem がこれを動かす")]
         public Transform stationRoot;
         public Text label;
@@ -192,6 +194,11 @@ namespace MmdWorld
         public VRCStation GetStation(int index)
         {
             return stations != null && index >= 0 && index < stations.Length ? stations[index] : null;
+        }
+
+        public VRCStation GetRestoreStation()
+        {
+            return restoreStation;
         }
 
         public int StationCount()

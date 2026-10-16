@@ -357,7 +357,11 @@ namespace MmdWorld.EditorTools
             // 組み立てはシーンを開き直すので、前に取った参照は切れる（null と比べると切れたかどうかになる）。あったかどうかを先に覚える
             bool hadPipeline = pipeline != null;
             var decoration = new GameObject("SelfTestDecoration");
-            if (pipeline != null) pipeline.blueprintId = TestWorldId;
+            if (pipeline != null)
+            {
+                pipeline.blueprintId = TestWorldId;
+                EditorUtility.SetDirty(pipeline);
+            }
             roots[0].transform.SetPositionAndRotation(new Vector3(3f, 0f, 2f), Quaternion.Euler(0f, 90f, 0f));
             EditorSceneManager.SaveScene(scene);
             try
@@ -370,7 +374,7 @@ namespace MmdWorld.EditorTools
                 check(newRoots.Count == 1 && (newRoots[0].transform.position - new Vector3(3f, 0f, 2f)).sqrMagnitude < 1e-6f
                       && Quaternion.Angle(newRoots[0].transform.rotation, Quaternion.Euler(0f, 90f, 0f)) < 0.01f, "組み立て直しても、親の位置と向きは保つ");
                 var pipelines = UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true);
-                check(!hadPipeline || (pipelines.Length == 1 && pipelines[0].blueprintId == TestWorldId), "組み立て直しても、VRCWorld は1つのままで、ワールド ID が残る");
+                check(!hadPipeline || (pipelines.Length == 1 && pipelines[0].blueprintId == TestWorldId), "組み立て直しても、VRCWorld は1つのままで、ワールド ID が残る: " + string.Join(", ", pipelines.Select(p => p.gameObject.name + "=" + p.blueprintId)));
                 check(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length == 1 && UnityEngine.Object.FindObjectsOfType<Light>(true).Length == 1, "組み立て直しても、ギミックと明かりは増えない");
                 var system = UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).First();
                 check(system.frameworkVersion == MmdWorldVersion.Version && MmdWorldSettings.LoadOrCreate().builtFrameworkVersion == MmdWorldVersion.Version

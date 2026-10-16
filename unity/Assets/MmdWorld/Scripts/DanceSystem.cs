@@ -82,7 +82,7 @@ namespace MmdWorld
                  "VRChat は座るたびに視点をステーションに合わせ直すので、ずらさないと元の場所に戻される")]
         public bool keepPlayspaceOffset = true;
         [Tooltip("座り直すときに枠をずらすのは、座ってから頭がこれ以上（メートル）動いていたときだけ（頭の揺れで少しずつずれていかないように）")]
-        public float playspaceOffsetMin = 0.15f;
+        public float playspaceOffsetMin = 0.1f;
 
         [Header("区切り（ワールドを組み立てるメニューが入れる）")]
         [Tooltip("全曲ぶんをつなげた、区切りの時刻（秒）と、その時刻から始まるステーション用の Controller")]

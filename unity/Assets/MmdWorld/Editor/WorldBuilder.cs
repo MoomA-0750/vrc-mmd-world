@@ -250,6 +250,8 @@ namespace MmdWorld.EditorTools
             // 作る人がほかのシーンを足していたら残す
             if (!EditorBuildSettings.scenes.Any(sc => sc.path == ScenePath))
                 EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(EditorBuildSettings.scenes).ToArray();
+            // シーンを開き直すと、先に読んだ設定のアセットは外されて参照が切れるので、読み直す
+            settings = MmdWorldSettings.LoadOrCreate();
             settings.builtFrameworkVersion = MmdWorldVersion.Version;
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();

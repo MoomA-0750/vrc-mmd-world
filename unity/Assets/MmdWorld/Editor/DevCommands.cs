@@ -90,8 +90,9 @@ namespace MmdWorld.EditorTools
                             words.Contains("mobile"), viewPreview: words.Contains("preview"));
                         break;
                     case "BuildAndTestVR":
-                        // BuildAndTestVR [auto] [immobilize]: auto なら入って 12 秒後に自分で枠1に入って再生する。immobilize ならこのビルドだけステーションを Immobilize にする
-                        BuildAndTest(false, "", "", 0, vr: true, vrAuto: words.Contains("auto"), immobilize: words.Contains("immobilize"));
+                        // BuildAndTestVR [auto] [seekview] [immobilize]: auto なら入って 12 秒後に自分で枠1に入って再生する。seekview なら、さらにシークで座り直したときに視点が戻されるかを確かめる（頭は vrsim の台本で動かす）。
+                        // immobilize ならこのビルドだけステーションを Immobilize にする
+                        BuildAndTest(false, "", "", words.Contains("seekview") ? 5 : 0, vr: true, vrAuto: words.Contains("auto") || words.Contains("seekview"), immobilize: words.Contains("immobilize"));
                         break;
                     case "SelfTest":
                     {
@@ -263,7 +264,7 @@ namespace MmdWorld.EditorTools
             if (system != null && vr)
             {
                 system.logView = true;
-                if (vrAuto) { system.autoTestDelay = 12f; system.autoTestScenario = 0; }
+                if (vrAuto) { system.autoTestDelay = 12f; system.autoTestScenario = scenario; }
                 UdonSharpEditor.UdonSharpEditorUtility.CopyProxyToUdon(system);
                 if (immobilize) SetStationMobility(VRC.SDKBase.VRCStation.Mobility.Immobilize);
             }
@@ -301,6 +302,7 @@ namespace MmdWorld.EditorTools
                     {
                         s.logView = false;
                         s.autoTestDelay = 0f;
+                        s.autoTestScenario = 0;
                         UdonSharpEditor.UdonSharpEditorUtility.CopyProxyToUdon(s);
                     }
                     SetStationMobility(VRC.SDKBase.VRCStation.Mobility.ImmobilizeForVehicle);

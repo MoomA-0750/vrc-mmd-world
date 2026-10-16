@@ -78,6 +78,11 @@ namespace MmdWorld
         public float driveSpeed = 1.5f;
         [Tooltip("枠の位置からどこまで離れられるか（メートル）")]
         public float driveRadius = 4f;
+        [Tooltip("VR: シークやループのつなぎ目で座り直すとき、座ってから動いた分（OVR Advanced Settings の Space Drag や、実際に歩いた分）だけ枠をずらす。" +
+                 "VRChat は座るたびに視点をステーションに合わせ直すので、ずらさないと元の場所に戻される")]
+        public bool keepPlayspaceOffset = true;
+        [Tooltip("座り直すときに枠をずらすのは、座ってから頭がこれ以上（メートル）動いていたときだけ（頭の揺れで少しずつずれていかないように）")]
+        public float playspaceOffsetMin = 0.15f;
 
         [Header("区切り（ワールドを組み立てるメニューが入れる）")]
         [Tooltip("全曲ぶんをつなげた、区切りの時刻（秒）と、その時刻から始まるステーション用の Controller")]
@@ -159,6 +164,11 @@ namespace MmdWorld
         VRCStation _restoreStation;
         /// <summary>シークを受けたあと、次に区切りをまたいだところで、もう一方のステーションへ乗り換える</summary>
         bool _switchPending;
+        /// <summary>座った直後の、枠のステーションの根元から見た視点（頭のトラッキング）の位置。座り直すとき、ここから動いた分だけ枠をずらす（keepPlayspaceOffset）</summary>
+        Vector3 _seatHead;
+        bool _seatHeadKnown;
+        /// <summary>座り直したら枠に足す、座ってから動いた分（ステーションの根元の向きで）</summary>
+        Vector3 _pendingSeatOffset;
         bool _previewStarted;
         int _currentSegment = -2;
         int _handledSeekSeq;
@@ -331,6 +341,18 @@ namespace MmdWorld
                 return;
             }
             Play();
+            if (autoTestScenario == 5)
+            {
+                // VR で座り直したときに視点が戻されるか: 1回目のシークは枠をずらさず、2回目からずらす（頭は vrsim の台本で動かす）
+                Debug.Log("[MmdWorld] 自動確認: 座り直しで視点が戻されるか（1回目のシークは枠をずらさない）");
+                keepPlayspaceOffset = false;
+                SendCustomEventDelayedSeconds(nameof(_AutoTestSeekForward), 23f);
+                SendCustomEventDelayedSeconds(nameof(_AutoTestKeepOffset), 30f);
+                SendCustomEventDelayedSeconds(nameof(_AutoTestSeekForward), 43f);
+                SendCustomEventDelayedSeconds(nameof(_AutoTestSeekForward), 58f);
+                SendCustomEventDelayedSeconds(nameof(_AutoTestStop), 70f);
+                return;
+            }
             if (autoTestScenario == 3)
             {
                 // 踊りながら動く: 始まって 8 秒から、前・右・後ろ・左へ 3 秒ずつスティックを倒したことにする。35 秒で止めて降りる
@@ -345,6 +367,12 @@ namespace MmdWorld
             // シークも試す: 始まって 20 秒で1つ先へ、35 秒で1つ前へ
             SendCustomEventDelayedSeconds(nameof(_AutoTestSeekForward), 23f);
             SendCustomEventDelayedSeconds(nameof(_AutoTestSeekBack), 38f);
+        }
+
+        public void _AutoTestKeepOffset()
+        {
+            Debug.Log("[MmdWorld] 自動確認: ここから、座り直すときに枠をずらす");
+            keepPlayspaceOffset = true;
         }
 
         public void _AutoTestTabletPlay()
@@ -1198,6 +1226,9 @@ namespace MmdWorld
                 var station = slot.GetStation(0);
                 if (_localStation == station) station = slot.GetStation(1);
                 if (station == null) return;
+                // VR では、座り直すと VRChat が視点をステーションに合わせ直し、Space Drag などで動いた分が消える。動いた分を覚えておき、座ったら枠をその分ずらす
+                _pendingSeatOffset = _localStation != null ? SeatDrift(slot) : Vector3.zero;
+                _seatHeadKnown = false;
                 _localStation = station;
                 station.UseStation(Networking.LocalPlayer);
                 Debug.Log("[MmdWorld] 自分を " + slot.transform.parent.name + " の " + station.gameObject.name + " に座らせた（区切り " + segment + "、" + station.animatorController.name + "）");
@@ -1266,10 +1297,53 @@ namespace MmdWorld
 
         public void _OnLocalStationEntered(VRCStation station)
         {
-            if (station == _localStation || station == _restoreStation) return;
+            if (station == _localStation)
+            {
+                ApplySeatOffset();
+                SendCustomEventDelayedSeconds(nameof(_MeasureSeatHead), 0.5f);
+                return;
+            }
+            if (station == _restoreStation) return;
             Debug.Log("[MmdWorld] 座らせていないのにステーションに入ったので、降ろす: " + station.gameObject.name);
             _localStation = station;
             LeaveLocalStation();
+        }
+
+        /// <summary>座ってから視点（頭のトラッキング）が動いた分（水平だけ、ステーションの根元の向きで）。VR で keepPlayspaceOffset のときだけ。少しなら 0</summary>
+        Vector3 SeatDrift(DanceSlot slot)
+        {
+            if (!keepPlayspaceOffset || !_seatHeadKnown || !Networking.LocalPlayer.IsUserInVR()) return Vector3.zero;
+            var root = slot.GetStationRoot();
+            if (root == null) return Vector3.zero;
+            var drift = root.InverseTransformPoint(Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position) - _seatHead;
+            drift.y = 0f;
+            return drift.magnitude < playspaceOffsetMin ? Vector3.zero : drift;
+        }
+
+        /// <summary>座り直したところで、座り直す前に動いていた分だけ自分の枠をずらす（ずらした分は「踊りながら動く」と同じく全員に同期され、止めると戻る）</summary>
+        void ApplySeatOffset()
+        {
+            if (_pendingSeatOffset == Vector3.zero) return;
+            var offset = _pendingSeatOffset;
+            _pendingSeatOffset = Vector3.zero;
+            foreach (var slot in slots)
+            {
+                if (slot == null || !slot.IsLocalDancer()) continue;
+                Debug.Log("[MmdWorld] 座り直す前に動いていた分 " + offset.ToString("F2") + " だけ枠をずらす");
+                // ステーションの根元は親の中で回さないので、根元の向きのずれはそのまま親の中のずれになる
+                slot.SetLocalDrive(slot.GetDrive() + offset);
+                return;
+            }
+        }
+
+        /// <summary>座ってしばらくしたら（VRChat が視点を合わせ終わったら）、視点の位置を覚える。座り直すとき、ここから動いた分だけ枠をずらす</summary>
+        public void _MeasureSeatHead()
+        {
+            if (_localStation == null) return;
+            var root = GetLocalStationRoot();
+            if (root == null) return;
+            _seatHead = root.InverseTransformPoint(Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position);
+            _seatHeadKnown = true;
         }
 
         /// <summary>DanceStation から: ほかの人がステーションに入ったのが届いた。区切りの頭から何秒遅れて届き、どの版の Controller で踊り始めたかをログに出す（遅れを取り戻せているかの確かめ）。</summary>
@@ -1335,7 +1409,9 @@ namespace MmdWorld
             var head = local.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
             var bone = local.GetBonePosition(HumanBodyBones.Head);
             Debug.Log("[MmdWorld] 視点: " + root.InverseTransformPoint(head.position).ToString("F3") + " 向き " + (Quaternion.Inverse(root.rotation) * head.rotation).eulerAngles.ToString("F1")
-                      + " 頭の骨 " + root.InverseTransformPoint(bone).ToString("F3"));
+                      + " 頭の骨 " + root.InverseTransformPoint(bone).ToString("F3")
+                      + " 腰の骨 " + root.InverseTransformPoint(local.GetBonePosition(HumanBodyBones.Hips)).ToString("F3")
+                      + " / ワールドの視点 " + head.position.ToString("F3") + " 席 " + root.position.ToString("F3"));
         }
 
         /// <summary>トラックの立ち位置のずれ（ステージの原点の向きで、メートル）。</summary>

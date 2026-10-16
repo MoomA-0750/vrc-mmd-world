@@ -354,6 +354,8 @@ namespace MmdWorld.EditorTools
             // 作る人が飾りを置き、ワールド ID を入れ、ギミックを動かしてから組み立て直す
             var pipeline = UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).FirstOrDefault();
             string savedId = pipeline != null ? pipeline.blueprintId : null;
+            // 組み立てはシーンを開き直すので、前に取った参照は切れる（null と比べると切れたかどうかになる）。あったかどうかを先に覚える
+            bool hadPipeline = pipeline != null;
             var decoration = new GameObject("SelfTestDecoration");
             if (pipeline != null) pipeline.blueprintId = TestWorldId;
             roots[0].transform.SetPositionAndRotation(new Vector3(3f, 0f, 2f), Quaternion.Euler(0f, 90f, 0f));
@@ -368,7 +370,7 @@ namespace MmdWorld.EditorTools
                 check(newRoots.Count == 1 && (newRoots[0].transform.position - new Vector3(3f, 0f, 2f)).sqrMagnitude < 1e-6f
                       && Quaternion.Angle(newRoots[0].transform.rotation, Quaternion.Euler(0f, 90f, 0f)) < 0.01f, "組み立て直しても、親の位置と向きは保つ");
                 var pipelines = UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true);
-                check(pipeline == null || (pipelines.Length == 1 && pipelines[0].blueprintId == TestWorldId), "組み立て直しても、VRCWorld は1つのままで、ワールド ID が残る");
+                check(!hadPipeline || (pipelines.Length == 1 && pipelines[0].blueprintId == TestWorldId), "組み立て直しても、VRCWorld は1つのままで、ワールド ID が残る");
                 check(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length == 1 && UnityEngine.Object.FindObjectsOfType<Light>(true).Length == 1, "組み立て直しても、ギミックと明かりは増えない");
                 var system = UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).First();
                 check(system.frameworkVersion == MmdWorldVersion.Version && MmdWorldSettings.LoadOrCreate().builtFrameworkVersion == MmdWorldVersion.Version
@@ -384,7 +386,7 @@ namespace MmdWorld.EditorTools
                 WorldBuilder.Build();
                 scene = EditorSceneManager.GetActiveScene();
                 check(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length == 1 && scene.GetRootGameObjects().Count(r => r.name == WorldBuilder.GeneratedRootName) == 1
-                      && UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).Length == (pipeline != null ? 1 : 0),
+                      && UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).Length == (hadPipeline ? 1 : 0),
                       "前の版のシーンを組み立て直すと、ギミックが1つの親の下にまとまり、VRCWorld は残る: DanceSystem " + UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length
                       + " / シーンの直下 " + string.Join(", ", scene.GetRootGameObjects().Select(r => r.name)) + " / PipelineManager " + UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).Length);
             }

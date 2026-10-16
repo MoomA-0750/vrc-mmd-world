@@ -398,7 +398,12 @@ namespace MmdWorld.EditorTools
             {
                 var deco = GameObject.Find("SelfTestDecoration");
                 if (deco != null) UnityEngine.Object.DestroyImmediate(deco);
-                foreach (var p in UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true)) p.blueprintId = savedId ?? "";
+                // 変えたことを知らせないと、VRCWorld（プレハブ）の変更として保存されない
+                foreach (var p in UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true))
+                {
+                    p.blueprintId = savedId ?? "";
+                    EditorUtility.SetDirty(p);
+                }
                 EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
             }
 
@@ -420,6 +425,7 @@ namespace MmdWorld.EditorTools
                 AssetDatabase.DeleteAsset(stalePath);
                 AssetDatabase.DeleteAsset(MmdWorldVersion.ManifestPath);
             }
+            check(UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).All(p => p.blueprintId == (savedId ?? "")), "確かめのあと、ワールド ID を元に戻す");
             check(!File.Exists(MmdWorldVersion.ManifestPath) && !File.Exists(MmdWorldVersion.ManifestPath + ".meta"), "確かめのあと、一覧は残さない");
 
             // 版を持つ前の設定を、今の形に移す

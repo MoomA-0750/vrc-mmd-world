@@ -20,10 +20,73 @@ namespace MmdWorld.EditorTools
         [MenuItem("MMD World/マネージャー", priority = 0)]
         public static void Open() => GetWindow<MmdWorldManagerWindow>("MMD World");
 
+        /// <summary>
+        /// 描くのに使う、数えるのが重いもの（曲の一覧・アバターの確かめ・ディスクを読むものなど）。
+        /// OnGUI はマウスを動かすだけでも何度も呼ばれるので、毎回は数えない。Project が変わったとき・ウィンドウに戻ったとき・元に戻したとき・ウィンドウで何か変えたときだけ、次の Layout で数え直す。
+        /// </summary>
+        sealed class View
+        {
+            public MmdWorldSettings settings;
+            public List<DanceSong> songs;
+            public List<string> stale;
+            public float androidMB;
+            public readonly Dictionary<DanceSong, bool> isDance = new Dictionary<DanceSong, bool>();
+            public readonly Dictionary<DanceSong, int> segments = new Dictionary<DanceSong, int>();
+            public int controllers;
+        }
+
+        View _view;
+        bool _viewDirty = true;
+        // アバターの確かめは、モデルと全曲のモーション・表情が同じなら使い回す（曲の題名を打つたびに、モーションの全カーブを読み直さないように）
+        readonly Dictionary<GameObject, (string key, MmdWorldLibrary.AvatarCheck check)> _avatarChecks = new Dictionary<GameObject, (string, MmdWorldLibrary.AvatarCheck)>();
+        string _avatarCheckKey;
+        // VCC に登録されたアバターのプロジェクト（ディスクを読む）。ウィンドウに戻ったときに読み直す
+        List<string> _projects;
+        // VR 用の部品はスクリプトの読み込み（ドメインの読み直し）でしか変わらない
+        static bool? _hasTrackingControl;
+
+        void OnEnable() => Undo.undoRedoPerformed += MarkDirty;
+        void OnDisable() => Undo.undoRedoPerformed -= MarkDirty;
+        void OnProjectChange() { _avatarChecks.Clear(); MarkDirty(); }
+        void OnFocus() { _projects = null; MarkDirty(); }
+
+        void MarkDirty()
+        {
+            _viewDirty = true;
+            Repaint();
+        }
+
+        void Rebuild()
+        {
+            var v = new View { settings = MmdWorldSettings.LoadOrCreate(), songs = MmdWorldLibrary.Songs(), stale = MmdWorldVersion.StaleFiles() };
+            v.androidMB = MmdWorldLibrary.AndroidAudioMegabytes(v.songs);
+            foreach (var song in v.songs)
+            {
+                v.isDance[song] = MmdWorldLibrary.IsDance(song);
+                v.segments[song] = MmdWorldLibrary.Segments(song).Count;
+                v.controllers += v.segments[song] * MmdWorldLibrary.Parts(song).Count;
+            }
+            v.controllers *= 2 * WorldBuilder.CatchUpVariants;
+            _avatarCheckKey = string.Join(",", v.songs.Select(sg => $"{(sg.motion != null ? sg.motion.GetInstanceID() : 0)}/{(sg.face != null ? sg.face.GetInstanceID() : 0)}"));
+            _view = v;
+            _viewDirty = false;
+        }
+
+        MmdWorldLibrary.AvatarCheck CheckAvatar(GameObject model)
+        {
+            if (_avatarChecks.TryGetValue(model, out var cached) && cached.key == _avatarCheckKey) return cached.check;
+            var check = MmdWorldLibrary.CheckAvatar(model, _view.songs);
+            _avatarChecks[model] = (_avatarCheckKey, check);
+            return check;
+        }
+
         void OnGUI()
         {
-            var settings = MmdWorldSettings.LoadOrCreate();
-            var songs = MmdWorldLibrary.Songs();
+            // 数え直すのは Layout のときだけ（Layout と Repaint で並ぶものが変わると、Unity が描けなくなる）
+            if (_view == null || (_viewDirty && Event.current.type == EventType.Layout)) Rebuild();
+            var settings = _view.settings;
+            if (settings == null) { Rebuild(); settings = _view.settings; }
+            var songs = _view.songs;
 
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             if (!string.IsNullOrEmpty(_message)) EditorGUILayout.HelpBox(_message, _messageType);
@@ -42,6 +105,7 @@ namespace MmdWorld.EditorTools
             EditorGUILayout.Space(12);
             DrawWorld(settings);
             EditorGUILayout.EndScrollView();
+            if (GUI.changed) MarkDirty();
         }
 
         /// <summary>
@@ -49,7 +113,7 @@ namespace MmdWorld.EditorTools
         /// </summary>
         void DrawFrameworkUpdate(MmdWorldSettings settings)
         {
-            var stale = MmdWorldVersion.StaleFiles();
+            var stale = _view.stale;
             if (stale.Count > 0)
             {
                 EditorGUILayout.HelpBox($"前の版の土台のファイルが {stale.Count} 個残っています（今の版 {MmdWorldVersion.Version} では消したもの）。残っているとコンパイルできないことがあります。\n" +
@@ -71,7 +135,8 @@ namespace MmdWorld.EditorTools
         /// <summary>VR で踊りを体に乗せる部品が無ければ、目立つように出して、入れるボタンを置く。</summary>
         void DrawTrackingControl()
         {
-            if (MmdWorldLibrary.HasTrackingControl()) return;
+            _hasTrackingControl ??= MmdWorldLibrary.HasTrackingControl();
+            if (_hasTrackingControl.Value) return;
             EditorGUILayout.HelpBox("VR 用の部品（アバター SDK の VRCSDK3A.dll）がありません。このままでは、VR で踊りが体に乗らず（その場で足踏みのようになる）、降りてもトラッキングが戻りません。\n" +
                                     "アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/VRCSDK3A.dll を入れてから、ワールドを組み立て直してください。", MessageType.Error);
             if (GUILayout.Button("VRCSDK3A.dll を選んで入れる") && MmdWorldLibrary.InstallAvatarSdkDll())
@@ -88,16 +153,18 @@ namespace MmdWorld.EditorTools
             DrawDropArea();
             DrawExport(songs);
 
+            bool songChanged = false;
             for (int i = 0; i < songs.Count; i++)
             {
                 var song = songs[i];
+                if (song == null) continue;
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     using (new EditorGUILayout.HorizontalScope())
                     {
                         EditorGUI.BeginChangeCheck();
                         string title = EditorGUILayout.TextField(song.title);
-                        if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(song, "曲の題名"); song.title = title; EditorUtility.SetDirty(song); }
+                        if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(song, "曲の題名"); song.title = title; EditorUtility.SetDirty(song); songChanged = true; }
                         using (new EditorGUI.DisabledScope(i == 0))
                             if (GUILayout.Button("▲", GUILayout.Width(24))) { MmdWorldLibrary.Move(song, -1); GUIUtility.ExitGUI(); }
                         using (new EditorGUI.DisabledScope(i == songs.Count - 1))
@@ -163,11 +230,12 @@ namespace MmdWorld.EditorTools
                         song.audioOffset = offset;
                         song.seekStep = Mathf.Max(2f, step);
                         EditorUtility.SetDirty(song);
+                        songChanged = true;
                     }
 
-                    if (!MmdWorldLibrary.IsDance(song))
+                    if (_view.isDance.TryGetValue(song, out bool dance) && !dance)
                         EditorGUILayout.HelpBox("このモーションは踊りではありません（表情だけ・カメラなど）。組み立てでは飛ばします。消すか、踊りの曲の「表情」に入れてください", MessageType.Warning);
-                    EditorGUILayout.LabelField($"区切り {MmdWorldLibrary.Segments(song).Count} 個" + (song.seekPoints != null && song.seekPoints.Count > 0 ? "（時刻を直接指定）" : ""), EditorStyles.miniLabel);
+                    EditorGUILayout.LabelField($"区切り {(_view.segments.TryGetValue(song, out int segs) ? segs : MmdWorldLibrary.Segments(song).Count)} 個" + (song.seekPoints != null && song.seekPoints.Count > 0 ? "（時刻を直接指定）" : ""), EditorStyles.miniLabel);
                     var (m, a) = MmdWorldLibrary.Lengths(song);
                     string lengths = $"長さ: モーション {Format(m)}" + (song.audio != null ? $" / 音声 {Format(a)}" : " / 音声なし");
                     if (song.audio != null && Mathf.Abs(m - a - song.audioOffset) > 2f)
@@ -176,7 +244,7 @@ namespace MmdWorld.EditorTools
                         EditorGUILayout.LabelField(lengths, EditorStyles.miniLabel);
                 }
             }
-            if (GUI.changed) AssetDatabase.SaveAssets();
+            if (songChanged) AssetDatabase.SaveAssets();
         }
 
         /// <summary>
@@ -184,7 +252,7 @@ namespace MmdWorld.EditorTools
         /// </summary>
         void DrawAndroidSize(List<DanceSong> songs)
         {
-            float mb = MmdWorldLibrary.AndroidAudioMegabytes(songs);
+            float mb = _view.androidMB;
             string text = $"曲の音声の合計（Quest・スマホでの目安）: {mb:F0} MB。Android のワールドは全体で {MmdWorldLibrary.AndroidWorldLimitMB:F0} MB まで（ステージ・アバター・モーションも含む）。" +
                           "正確な大きさは、Android に切り替えて BuildOnly で測れます。";
             if (mb >= MmdWorldLibrary.AndroidWorldLimitMB)
@@ -286,7 +354,7 @@ namespace MmdWorld.EditorTools
                 EditorGUILayout.HelpBox($"書き出し中…（{(int)(System.DateTime.Now - _avatarJob.started).TotalSeconds} 秒）{_avatarJob.candidate}", MessageType.Info);
                 return;
             }
-            var projects = AvatarImporter.Projects();
+            var projects = _projects ??= AvatarImporter.Projects();
             using (new EditorGUILayout.HorizontalScope())
             {
                 int index = Mathf.Max(0, projects.IndexOf(_avatarProject));
@@ -541,8 +609,7 @@ namespace MmdWorld.EditorTools
                     if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(settings, "お手本"); settings.previewDancers[i] = model; Save(settings); }
                     if (GUILayout.Button("外す", GUILayout.Width(44))) { Undo.RecordObject(settings, "お手本"); settings.previewDancers.RemoveAt(i); Save(settings); GUIUtility.ExitGUI(); }
                 }
-                var check = MmdWorldLibrary.CheckAvatar(settings.previewDancers[i], songs);
-                if (settings.previewDancers[i] != null) DrawAvatarCheck(check);
+                if (settings.previewDancers[i] != null) DrawAvatarCheck(CheckAvatar(settings.previewDancers[i]));
             }
             if (GUILayout.Button("＋ お手本を足す")) { Undo.RecordObject(settings, "お手本"); settings.previewDancers.Add(null); Save(settings); }
         }
@@ -565,7 +632,7 @@ namespace MmdWorld.EditorTools
                     if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(settings, "枠のアバター"); settings.slotAvatars[i] = model; Save(settings); }
                     if (GUILayout.Button("外す", GUILayout.Width(44))) { Undo.RecordObject(settings, "枠のアバター"); settings.slotAvatars.RemoveAt(i); Save(settings); GUIUtility.ExitGUI(); }
                 }
-                if (settings.slotAvatars[i] != null) DrawAvatarCheck(MmdWorldLibrary.CheckAvatar(settings.slotAvatars[i], songs));
+                if (settings.slotAvatars[i] != null) DrawAvatarCheck(CheckAvatar(settings.slotAvatars[i]));
             }
             if (GUILayout.Button("＋ 枠で踊らせるアバターを足す")) { Undo.RecordObject(settings, "枠のアバター"); settings.slotAvatars.Add(null); Save(settings); }
         }
@@ -635,7 +702,7 @@ namespace MmdWorld.EditorTools
                 Save(settings);
             }
             DrawDetect(settings);
-            int controllers = MmdWorldLibrary.Songs().Sum(sg => MmdWorldLibrary.Segments(sg).Count * MmdWorldLibrary.Parts(sg).Count) * 2 * WorldBuilder.CatchUpVariants;
+            int controllers = _view.controllers;
             EditorGUILayout.LabelField($"ステーション {slots * 2} 個（枠ごとに2つ）、ステーション用の Controller {controllers} 個（区切り × パート × その場 × 遅れを取り戻す版 {WorldBuilder.CatchUpVariants}）", EditorStyles.miniLabel);
 
             EditorGUILayout.Space(6);

@@ -51,14 +51,43 @@ namespace MmdWorld.EditorTools
         [Tooltip("着替え用の台に置くアバターの ID（avtr_...）。VRChat にアップロード済みで、公開（Public）のアバターだけが使える")]
         public List<string> pedestalAvatarIds = new List<string>();
 
+        /// <summary>設定の形の版。項目の名前や意味を変えたら上げ、Migrate に前の形から移す処理を足す（名前だけ変えるなら [FormerlySerializedAs] でもよい）</summary>
+        public const int CurrentDataVersion = 1;
+
+        [Tooltip("この設定の形の版（土台が読み込むときに今の形に移す。手で変えない）")]
+        public int dataVersion;
+        [Tooltip("最後にワールドを組み立てたときの土台の版。今の版と違えば、マネージャーが組み立て直しを促す（手で変えない）")]
+        public string builtFrameworkVersion = "";
+
         public static MmdWorldSettings LoadOrCreate()
         {
             var settings = AssetDatabase.LoadAssetAtPath<MmdWorldSettings>(AssetPath);
-            if (settings != null) return settings;
+            if (settings != null)
+            {
+                if (settings.dataVersion < CurrentDataVersion) settings.Migrate();
+                return settings;
+            }
             settings = CreateInstance<MmdWorldSettings>();
+            settings.dataVersion = CurrentDataVersion;
             AssetDatabase.CreateAsset(settings, AssetPath);
             AssetDatabase.SaveAssets();
             return settings;
+        }
+
+        /// <summary>
+        /// 前の版の土台で作った設定を、今の形に移す（土台を新しくしたワールドで、設定を作り直さずに済むように）。
+        /// 版ごとの移し方を、古い順に足していく。
+        /// </summary>
+        public void Migrate()
+        {
+            int from = dataVersion;
+            // 0 → 1: 版を持つ前の設定。項目はそのまま使える
+            if (dataVersion < 1) dataVersion = 1;
+            if (dataVersion == from) return;
+            Debug.Log($"[MmdWorld] 設定を前の形（{from}）から今の形（{dataVersion}）に移した");
+            if (!AssetDatabase.Contains(this)) return;
+            EditorUtility.SetDirty(this);
+            AssetDatabase.SaveAssetIfDirty(this);
         }
     }
 }

@@ -300,6 +300,8 @@ namespace MmdWorld.EditorTools
                     Check(system.previewDancers.Length == 1 && system.previewDancers[0].name.Contains(local.name), "お手本に手元のアバターが入る（空の欄は飛ばす）");
                 else
                     Check(system.previewDancers.Length == 1 && system.previewDancers[0].name.Contains("Mannequin"), "お手本が空なら付属の人形");
+
+                CheckFrameworkUpdate(Check);
             }
             catch (Exception e)
             {
@@ -327,10 +329,98 @@ namespace MmdWorld.EditorTools
                 }
                 EditorUtility.SetDirty(settings);
                 AssetDatabase.SaveAssets();
+                // 土台の更新の確かめで動かした、組み立てた部分の親の位置を戻してから組み立て直す
+                foreach (var root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+                    if (root.name == WorldBuilder.GeneratedRootName) root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 WorldBuilder.Build();
                 Directory.Delete(temp, true);
             }
             return failures;
+        }
+
+        /// <summary>
+        /// 土台を新しくして組み立て直しても、作る人のワールドが壊れないか（docs/decisions.md 2026-10-16）。
+        /// 親の外に置いたもの・ワールド ID・親の位置が残る、前の版のシーンを移せる、前の版から残ったファイルを見分けて消せる、前の形の設定を移せる。
+        /// </summary>
+        static void CheckFrameworkUpdate(Action<bool, string> check)
+        {
+            const string TestWorldId = "wrld_00000000-0000-0000-0000-000000000000";
+            var scene = EditorSceneManager.GetActiveScene();
+            var roots = scene.GetRootGameObjects().Where(r => r.name == WorldBuilder.GeneratedRootName).ToList();
+            check(roots.Count == 1 && roots[0].GetComponentInChildren<DanceSystem>(true) != null
+                  && scene.GetRootGameObjects().All(r => r == roots[0] || r.GetComponentInChildren<VRC.SDKBase.VRC_SceneDescriptor>(true) != null || r.GetComponent<Light>() != null),
+                  "組み立てたものは1つの親の下にまとまり、親の外は VRCWorld と明かりだけ");
+
+            // 作る人が飾りを置き、ワールド ID を入れ、ギミックを動かしてから組み立て直す
+            var pipeline = UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).FirstOrDefault();
+            string savedId = pipeline != null ? pipeline.blueprintId : null;
+            var decoration = new GameObject("SelfTestDecoration");
+            if (pipeline != null) pipeline.blueprintId = TestWorldId;
+            roots[0].transform.SetPositionAndRotation(new Vector3(3f, 0f, 2f), Quaternion.Euler(0f, 90f, 0f));
+            EditorSceneManager.SaveScene(scene);
+            try
+            {
+                WorldBuilder.Build();
+                scene = EditorSceneManager.GetActiveScene();
+                var after = scene.GetRootGameObjects();
+                var newRoots = after.Where(r => r.name == WorldBuilder.GeneratedRootName).ToList();
+                check(after.Any(r => r.name == "SelfTestDecoration"), "組み立て直しても、親の外に置いたものは残る");
+                check(newRoots.Count == 1 && (newRoots[0].transform.position - new Vector3(3f, 0f, 2f)).sqrMagnitude < 1e-6f
+                      && Quaternion.Angle(newRoots[0].transform.rotation, Quaternion.Euler(0f, 90f, 0f)) < 0.01f, "組み立て直しても、親の位置と向きは保つ");
+                var pipelines = UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true);
+                check(pipeline == null || (pipelines.Length == 1 && pipelines[0].blueprintId == TestWorldId), "組み立て直しても、VRCWorld は1つのままで、ワールド ID が残る");
+                check(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length == 1 && UnityEngine.Object.FindObjectsOfType<Light>(true).Length == 1, "組み立て直しても、ギミックと明かりは増えない");
+                var system = UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).First();
+                check(system.frameworkVersion == MmdWorldVersion.Version && MmdWorldSettings.LoadOrCreate().builtFrameworkVersion == MmdWorldVersion.Version
+                      && !MmdWorldVersion.NeedsRebuild(MmdWorldSettings.LoadOrCreate()), "組み立てた土台の版がワールドと設定に入る");
+
+                // 前の版（シーンを丸ごと作り直していたころ）のシーン: 親が無く、組み立てたものがシーンの直下に並ぶ
+                var root = newRoots[0];
+                root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                foreach (var child in root.transform.Cast<Transform>().ToList()) child.SetParent(null, true);
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(GameObject.Find("SelfTestDecoration"));
+                EditorSceneManager.SaveScene(scene);
+                WorldBuilder.Build();
+                scene = EditorSceneManager.GetActiveScene();
+                check(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length == 1 && scene.GetRootGameObjects().Count(r => r.name == WorldBuilder.GeneratedRootName) == 1
+                      && UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).Length == (pipeline != null ? 1 : 0),
+                      "前の版のシーンを組み立て直すと、ギミックが1つの親の下にまとまり、VRCWorld は残る");
+            }
+            finally
+            {
+                var deco = GameObject.Find("SelfTestDecoration");
+                if (deco != null) UnityEngine.Object.DestroyImmediate(deco);
+                foreach (var p in UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true)) p.blueprintId = savedId ?? "";
+                EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+            }
+
+            // 前の版から残ったファイル: 一覧に無い土台のファイルを見分けて消す。一覧が無ければ（開発用のリポジトリ）何も出さない
+            check(MmdWorldVersion.StaleFiles().Count == 0, "土台のファイルの一覧が無ければ、古いファイルは無いとみなす");
+            const string stalePath = "Assets/MmdWorld/Editor/SelfTestStale.txt";
+            try
+            {
+                MmdWorldVersion.WriteManifest(MmdWorldVersion.ManifestPath, MmdWorldVersion.FrameworkFiles());
+                AssetDatabase.ImportAsset(MmdWorldVersion.ManifestPath);
+                File.WriteAllText(stalePath, "前の版の土台のファイルの代わり");
+                AssetDatabase.ImportAsset(stalePath);
+                var stale = MmdWorldVersion.StaleFiles();
+                check(stale.Count == 1 && stale[0] == stalePath && MmdWorldVersion.ManifestVersion() == MmdWorldVersion.Version, "一覧に無い土台のファイルを、前の版のものと見分ける: " + string.Join(", ", stale));
+                check(MmdWorldVersion.DeleteStaleFiles() == 1 && !File.Exists(stalePath) && MmdWorldVersion.StaleFiles().Count == 0, "前の版のファイルを消せる（一覧にあるものは消さない）");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(stalePath);
+                AssetDatabase.DeleteAsset(MmdWorldVersion.ManifestPath);
+            }
+            check(!File.Exists(MmdWorldVersion.ManifestPath) && !File.Exists(MmdWorldVersion.ManifestPath + ".meta"), "確かめのあと、一覧は残さない");
+
+            // 版を持つ前の設定を、今の形に移す
+            var old = ScriptableObject.CreateInstance<MmdWorldSettings>();
+            old.dataVersion = 0;
+            old.Migrate();
+            check(old.dataVersion == MmdWorldSettings.CurrentDataVersion, "版を持つ前の設定を、今の形に移す");
+            UnityEngine.Object.DestroyImmediate(old);
         }
 
         static GameObject FindLocalAvatar()

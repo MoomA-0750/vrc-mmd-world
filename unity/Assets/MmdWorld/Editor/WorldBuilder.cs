@@ -17,7 +17,9 @@ using Object = UnityEngine.Object;
 namespace MmdWorld.EditorTools
 {
     /// <summary>
-    /// DanceSong の一覧から、シーンを丸ごと作り直す。手で置いたものは残らないので、手を加えたい部分はこのコードの方を直す。
+    /// DanceSong の一覧から、シーンの中の組み立てる部分（GeneratedRootName の親の下）を作り直す。
+    /// 親の外にあるもの（作る人が置いた飾り・VRCWorld とワールド ID・明かり）は残し、親の位置と向きも保つ（土台を新しくして組み立て直しても、ワールドの作り込みが消えないように）。
+    /// 親の中に手で置いたものは残らないので、手を加えたい部分はこのコードの方を直す。
     /// batchmode からは -executeMethod MmdWorld.EditorTools.WorldBuilder.BuildFromCommandLine で呼べる。
     /// </summary>
     public static class WorldBuilder
@@ -27,6 +29,8 @@ namespace MmdWorld.EditorTools
         const string ScriptsDir = RootDir + "/Scripts";
         const string StationDir = GeneratedDir + "/Station";
         public const string ScenePath = RootDir + "/Scenes/MmdWorld.unity";
+        /// <summary>組み立てが作るものをまとめる親の名前。組み立てのたびに、この親ごと作り直す</summary>
+        public const string GeneratedRootName = "MmdWorld (組み立てで作り直す)";
         const float SlotSpacing = 1.6f;
         static int _slotCount;
 
@@ -152,7 +156,9 @@ namespace MmdWorld.EditorTools
             var mannequinMaterial = LoadOrCreateMaterial(GeneratedDir + "/Mannequin.mat", new Color(0.85f, 0.85f, 0.9f));
             var mannequin = MannequinBuilder.BuildPrefab(GeneratedDir + "/Mannequin.prefab", GeneratedDir + "/MannequinAvatar.asset", mannequinMaterial);
 
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var scene = OpenSceneForBuild(out var rootPosition, out var rootRotation);
+            // ここから作るものは、最後に組み立てる部分の親の下へまとめる
+            var keep = new HashSet<GameObject>(scene.GetRootGameObjects());
             float stageWidth = Mathf.Max(9f, _slotCount * SlotSpacing + 2.6f);
             BuildEnvironment(stageWidth);
             BuildPedestals(settings.pedestalAvatarIds, stageWidth);
@@ -231,13 +237,23 @@ namespace MmdWorld.EditorTools
             permissions.system = system;
             UdonSharpEditorUtility.CopyProxyToUdon(permissions);
             system.permissions = permissions;
+            system.frameworkVersion = MmdWorldVersion.Version;
             UdonSharpEditorUtility.CopyProxyToUdon(system);
+
+            var generatedRoot = new GameObject(GeneratedRootName);
+            foreach (var go in scene.GetRootGameObjects())
+                if (go != generatedRoot && !keep.Contains(go)) go.transform.SetParent(generatedRoot.transform, true);
+            generatedRoot.transform.SetPositionAndRotation(rootPosition, rootRotation);
 
             PruneNetworkIds();
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            // 作る人がほかのシーンを足していたら残す
+            if (!EditorBuildSettings.scenes.Any(sc => sc.path == ScenePath))
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(EditorBuildSettings.scenes).ToArray();
+            settings.builtFrameworkVersion = MmdWorldVersion.Version;
+            EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
-            Debug.Log("[MmdWorld] シーンを作りました: " + ScenePath);
+            Debug.Log("[MmdWorld] シーンを作りました: " + ScenePath + "（土台 " + MmdWorldVersion.Version + "）");
         }
 
         /// <summary>
@@ -548,14 +564,52 @@ namespace MmdWorld.EditorTools
 
         // ---- シーンの部品 ----
 
+        /// <summary>
+        /// 組み立てるシーンを開き、前に組み立てた部分の親を消す（親の位置と向きを返す）。親の外のものは残す。
+        /// シーンが無ければ作り、作る人のものとして VRCWorld（出現位置・ワールド ID）と明かりを親の外に置く。
+        /// 親が無いのに DanceSystem がある、前の版（シーンを丸ごと作り直していたころ）のシーンは、VRCWorld と明かりだけを残して消す（そのころのシーンには、組み立てが作ったものしか無い）。
+        /// </summary>
+        static UnityEngine.SceneManagement.Scene OpenSceneForBuild(out Vector3 rootPosition, out Quaternion rootRotation)
+        {
+            rootPosition = Vector3.zero;
+            rootRotation = Quaternion.identity;
+            var scene = File.Exists(ScenePath)
+                ? EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single)
+                : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var old = roots.Where(r => r.name == GeneratedRootName).ToList();
+            if (old.Count > 0)
+            {
+                rootPosition = old[0].transform.position;
+                rootRotation = old[0].transform.rotation;
+                foreach (var r in old) Object.DestroyImmediate(r);
+            }
+            else if (roots.Any(r => r.GetComponentInChildren<DanceSystem>(true) != null))
+            {
+                Debug.Log("[MmdWorld] 前の版で組み立てたシーンなので、VRCWorld と明かりのほかは作り直す");
+                foreach (var r in roots)
+                    if (r.GetComponentInChildren<VRC.SDKBase.VRC_SceneDescriptor>(true) == null && r.GetComponent<Light>() == null)
+                        Object.DestroyImmediate(r);
+            }
+            if (Object.FindObjectsOfType<VRC.SDKBase.VRC_SceneDescriptor>(true).Length == 0)
+            {
+                var world = (GameObject)PrefabUtility.InstantiatePrefab(
+                    AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.vrchat.worlds/Samples/UdonExampleScene/Prefabs/VRCWorld.prefab"));
+                world.transform.SetPositionAndRotation(new Vector3(0f, 0f, -1f), Quaternion.identity);
+            }
+            if (Object.FindObjectsOfType<Light>(true).Length == 0)
+            {
+                var light = new GameObject("Directional Light").AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = 1.1f;
+                light.shadows = LightShadows.Soft;
+                light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            }
+            return scene;
+        }
+
         static void BuildEnvironment(float stageWidth)
         {
-            var light = new GameObject("Directional Light").AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.1f;
-            light.shadows = LightShadows.Soft;
-            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Floor";
             floor.transform.localScale = new Vector3(3f, 1f, 3f);
@@ -567,10 +621,6 @@ namespace MmdWorld.EditorTools
             stage.transform.position = new Vector3(0f, 0.01f, 5f);
             stage.transform.localScale = new Vector3(stageWidth, 0.02f, 4f);
             stage.GetComponent<Renderer>().sharedMaterial = LoadOrCreateMaterial(GeneratedDir + "/Stage.mat", new Color(0.15f, 0.15f, 0.2f));
-
-            var world = (GameObject)PrefabUtility.InstantiatePrefab(
-                AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.vrchat.worlds/Samples/UdonExampleScene/Prefabs/VRCWorld.prefab"));
-            world.transform.SetPositionAndRotation(new Vector3(0f, 0f, -1f), Quaternion.identity);
 
             // 客席の後ろの鏡は、本人の希望で置かない（2026-10-02）
         }

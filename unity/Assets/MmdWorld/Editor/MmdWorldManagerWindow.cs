@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace MmdWorld.EditorTools
@@ -27,6 +28,7 @@ namespace MmdWorld.EditorTools
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             if (!string.IsNullOrEmpty(_message)) EditorGUILayout.HelpBox(_message, _messageType);
             DrawTrackingControl();
+            DrawFrameworkUpdate(settings);
 
             DrawSongs(songs);
             EditorGUILayout.Space(12);
@@ -40,6 +42,30 @@ namespace MmdWorld.EditorTools
             EditorGUILayout.Space(12);
             DrawWorld(settings);
             EditorGUILayout.EndScrollView();
+        }
+
+        /// <summary>
+        /// 土台を新しくしたあとの後始末（CHANGELOG.md の「更新のしかた」）。前の版から残ったファイルがあれば消すボタン、組み立てたときの版と今の版が違えば組み立て直すボタンを出す。
+        /// </summary>
+        void DrawFrameworkUpdate(MmdWorldSettings settings)
+        {
+            var stale = MmdWorldVersion.StaleFiles();
+            if (stale.Count > 0)
+            {
+                EditorGUILayout.HelpBox($"前の版の土台のファイルが {stale.Count} 個残っています（今の版 {MmdWorldVersion.Version} では消したもの）。残っているとコンパイルできないことがあります。\n" +
+                                        string.Join("\n", stale.Take(8)) + (stale.Count > 8 ? "\n…" : ""), MessageType.Warning);
+                if (GUILayout.Button("前の版のファイルを消す"))
+                    Show($"{MmdWorldVersion.DeleteStaleFiles()} 個消しました", MessageType.Info);
+            }
+            if (MmdWorldVersion.NeedsRebuild(settings))
+            {
+                EditorGUILayout.HelpBox($"土台が {settings.builtFrameworkVersion} から {MmdWorldVersion.Version} に変わりました。CHANGELOG.md の「更新のしかた」を見てから、ワールドを組み立て直してください（シーンの「{WorldBuilder.GeneratedRootName}」の外に置いたものは残ります）。", MessageType.Warning);
+                if (GUILayout.Button("ワールドを組み立て直す") && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                {
+                    WorldBuilder.Build();
+                    Show("組み立て直しました（土台 " + MmdWorldVersion.Version + "）", MessageType.Info);
+                }
+            }
         }
 
         /// <summary>VR で踊りを体に乗せる部品が無ければ、目立つように出して、入れるボタンを置く。</summary>

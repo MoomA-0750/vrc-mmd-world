@@ -35,3 +35,7 @@ unity/ProjectSettings/lilToonSetting.json
 unity/ProjectSettings/lilToonSetting.json.meta
 # Python が作るキャッシュ
 __pycache__/
+
+# 土台を書き出すときだけ作る一覧（開発用のリポジトリには置かない）
+unity/Assets/MmdWorld/Editor/FrameworkManifest.txt
+unity/Assets/MmdWorld/Editor/FrameworkManifest.txt.meta

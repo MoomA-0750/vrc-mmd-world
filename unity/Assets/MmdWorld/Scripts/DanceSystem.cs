@@ -71,6 +71,9 @@ namespace MmdWorld
         [Tooltip("「その場で踊る」の切り替えボタンの文字（今の状態を出す）")]
         public Text[] inPlaceLabels;
 
+        [Tooltip("組み立てた土台の版（ワールドを組み立てるメニューが入れる）。入ったときにログに出す")]
+        public string frameworkVersion = "";
+
         [Header("踊りながら動く")]
         [Tooltip("踊っている間、スティック・WASD で自分の枠（ステーションの親）ごと動けるようにする。前は、VR では頭の向き、デスクトップでは枠の向き")]
         public bool driveWhileDancing = false;
@@ -189,6 +192,7 @@ namespace MmdWorld
 
         void Start()
         {
+            Debug.Log("[MmdWorld] 土台 " + frameworkVersion);
             if (audioSource != null) _audioVolume = audioSource.volume;
             // お手本の置き場所。複数人のモーションでは、ここに立ち位置のずれを足す
             _previewBase = new Vector3[previewDancers.Length];

@@ -168,21 +168,32 @@ namespace MmdWorld.EditorTools
         {
             var assets = FrameworkFolders
                 .SelectMany(folder => AssetDatabase.FindAssets("", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath).Append(folder))
-                .Where(p => !p.StartsWith(MmdWorldLibrary.SongsDir) && !p.Contains("/LocalOnly/") && p != MmdWorldSettings.AssetPath)
+                .Where(p => !p.StartsWith(MmdWorldLibrary.SongsDir) && !p.Contains("/LocalOnly/") && p != MmdWorldSettings.AssetPath && p != MmdWorldVersion.ManifestPath)
                 .Distinct()
                 .OrderBy(p => p)
                 .ToList();
-            AssetDatabase.ExportPackage(assets.ToArray(), path, ExportPackageOptions.Default);
+            // この版の土台のファイルの一覧を一緒に入れる（Import した側で、前の版から残ったファイルを見分ける）。開発用のリポジトリには残さない
+            MmdWorldVersion.WriteManifest(MmdWorldVersion.ManifestPath, assets.Where(p => !AssetDatabase.IsValidFolder(p)));
+            AssetDatabase.ImportAsset(MmdWorldVersion.ManifestPath);
+            try
+            {
+                assets.Add(MmdWorldVersion.ManifestPath);
+                AssetDatabase.ExportPackage(assets.ToArray(), path, ExportPackageOptions.Default);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(MmdWorldVersion.ManifestPath);
+            }
             return assets;
         }
 
         [MenuItem("MMD World/土台を書き出す（.unitypackage）", priority = 20)]
         static void ExportFrameworkMenu()
         {
-            string path = EditorUtility.SaveFilePanel("土台を書き出す", "", "MmdWorld-framework.unitypackage", "unitypackage");
+            string path = EditorUtility.SaveFilePanel("土台を書き出す", "", "MmdWorld-framework-" + MmdWorldVersion.Version + ".unitypackage", "unitypackage");
             if (string.IsNullOrEmpty(path)) return;
             var assets = ExportFramework(path);
-            EditorUtility.DisplayDialog("土台を書き出しました", $"{assets.Count} ファイルを書き出しました（曲・アバター・シーン・設定は入れていません）。\n{path}", "OK");
+            EditorUtility.DisplayDialog("土台を書き出しました", $"土台 {MmdWorldVersion.Version} の {assets.Count} ファイルを書き出しました（曲・アバター・シーン・設定は入れていません）。\n{path}", "OK");
         }
     }
 }

@@ -385,7 +385,8 @@ namespace MmdWorld.EditorTools
                 scene = EditorSceneManager.GetActiveScene();
                 check(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length == 1 && scene.GetRootGameObjects().Count(r => r.name == WorldBuilder.GeneratedRootName) == 1
                       && UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).Length == (pipeline != null ? 1 : 0),
-                      "前の版のシーンを組み立て直すと、ギミックが1つの親の下にまとまり、VRCWorld は残る");
+                      "前の版のシーンを組み立て直すと、ギミックが1つの親の下にまとまり、VRCWorld は残る: DanceSystem " + UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Length
+                      + " / シーンの直下 " + string.Join(", ", scene.GetRootGameObjects().Select(r => r.name)) + " / PipelineManager " + UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).Length);
             }
             finally
             {

@@ -25,3 +25,5 @@ MonoBehaviour:
   autoAddFolder: Assets/MmdWorld/Songs
   ignoredMotions: []
   pedestalAvatarIds: []
+  dataVersion: 1
+  builtFrameworkVersion: 0.1.0

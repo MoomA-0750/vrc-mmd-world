@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1107 &-9181225053831567213
+--- !u!1107 &-9104195404635825826
 AnimatorStateMachine:
   serializedVersion: 6
   m_ObjectHideFlags: 1
@@ -10,7 +10,7 @@ AnimatorStateMachine:
   m_Name: Base Layer
   m_ChildStates:
   - serializedVersion: 1
-    m_State: {fileID: 5708612684433014499}
+    m_State: {fileID: 5620344477854607331}
     m_Position: {x: 200, y: 0, z: 0}
   m_ChildStateMachines: []
   m_AnyStateTransitions: []
@@ -21,8 +21,8 @@ AnimatorStateMachine:
   m_EntryPosition: {x: 50, y: 120, z: 0}
   m_ExitPosition: {x: 800, y: 120, z: 0}
   m_ParentStateMachinePosition: {x: 800, y: 20, z: 0}
-  m_DefaultState: {fileID: 5708612684433014499}
---- !u!114 &-6207119046291651298
+  m_DefaultState: {fileID: 5620344477854607331}
+--- !u!114 &-4598069948078530656
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -57,7 +57,7 @@ AnimatorController:
   m_AnimatorLayers:
   - serializedVersion: 5
     m_Name: Base Layer
-    m_StateMachine: {fileID: -9181225053831567213}
+    m_StateMachine: {fileID: -9104195404635825826}
     m_Mask: {fileID: 0}
     m_Motions: []
     m_Behaviours: []
@@ -67,7 +67,7 @@ AnimatorController:
     m_IKPass: 0
     m_SyncedLayerAffectsTiming: 0
     m_Controller: {fileID: 9100000}
---- !u!1102 &5708612684433014499
+--- !u!1102 &5620344477854607331
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
@@ -79,7 +79,7 @@ AnimatorState:
   m_CycleOffset: 0.86507654
   m_Transitions: []
   m_StateMachineBehaviours:
-  - {fileID: -6207119046291651298}
+  - {fileID: -4598069948078530656}
   m_Position: {x: 50, y: 50, z: 0}
   m_IKOnFeet: 1
   m_WriteDefaultValues: 0

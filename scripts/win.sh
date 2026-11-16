@@ -5,7 +5,7 @@
 #   win.sh push             いまの HEAD を Windows 側へ送る（Windows 側の作業ツリーも更新される）
 #   win.sh resolve          Windows 側で VPM パッケージを入れる
 #   win.sh test             EditMode のテストを batchmode で流し、結果を out/ に取ってくる
-#   win.sh exec <メソッド>  batchmode で -executeMethod を実行し、ログを out/ に取ってくる
+#   win.sh exec <メソッド> [引数…]  batchmode で -executeMethod を実行し、ログを out/ に取ってくる
 #   win.sh pull             Unity が Windows 側で作ったファイル（.meta・生成物）を Linux 側の作業ツリーへ持ってくる
 set -euo pipefail
 
@@ -82,7 +82,10 @@ for out in root.iter("output"):
 PY
     ;;
   exec)
-    unity_batch "exec" "'-executeMethod','$2'"
+    # 3つ目からは、そのまま Unity に渡す引数（例: -mmdProject C:/... -mmdIndex 6）
+    extra=""
+    for a in "${@:3}"; do extra="$extra,'$a'"; done
+    unity_batch "exec" "'-executeMethod','$2'$extra"
     grep -E '^\[MmdWorld\]|error CS|Exception|exit=' "$OUT/exec.log" | head -50 || true
     ;;
   pull)

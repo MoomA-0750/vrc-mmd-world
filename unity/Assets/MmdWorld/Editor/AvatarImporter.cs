@@ -106,12 +106,16 @@ namespace MmdWorld.EditorTools
             return File.Exists(manifest) && File.ReadAllText(manifest).Contains("\"com.vrchat.avatars\"");
         }
 
-        /// <summary>アバターのプロジェクトのシーン・prefab のうち、VRC Avatar Descriptor が付いたアバターを探す（ファイルの中身を読むだけで、Unity では開かない）。</summary>
+        /// <summary>
+        /// アバターのプロジェクトのシーン・prefab のうち、VRC Avatar Descriptor が付いたアバターを探す（ファイルの中身を読むだけで、Unity では開かない）。
+        /// シーンに prefab のまま置いたアバター（シーンのファイルに Descriptor が書かれていない）も、元の prefab に Descriptor があれば拾う。
+        /// </summary>
         public static List<Candidate> FindAvatars(string project)
         {
             var result = new List<Candidate>();
             string assets = Path.Combine(project, "Assets");
             if (!Directory.Exists(assets)) return result;
+            var files = new List<(string rel, string text, string guid)>();
             foreach (string full in Directory.EnumerateFiles(assets, "*.*", SearchOption.AllDirectories)
                          .Where(f => f.EndsWith(".unity") || f.EndsWith(".prefab")))
             {
@@ -119,28 +123,75 @@ namespace MmdWorld.EditorTools
                 if (rel.StartsWith("Assets/ZZZ_GeneratedAssets/") || rel.StartsWith(ExporterDir)) continue;
                 string text;
                 try { text = File.ReadAllText(full); } catch (IOException) { continue; }
-                if (!text.Contains($"fileID: {DescriptorFileId}, guid: {DescriptorGuid}")) continue;
-                var names = DescriptorObjectNames(text);
-                if (names.Count == 0) result.Add(new Candidate { file = rel, name = "" });
-                foreach (var n in names) result.Add(new Candidate { file = rel, name = n });
+                files.Add((rel, text, rel.EndsWith(".prefab") ? MetaGuid(full + ".meta") : null));
+            }
+            string descriptor = $"fileID: {DescriptorFileId}, guid: {DescriptorGuid}";
+            // Descriptor を持つ prefab（バリアント・入れ子で元に持つものも）の GUID と、その名前
+            var avatarPrefabs = new Dictionary<string, string>();
+            // Descriptor が付いた GameObject の fileID（シーンでの名前の上書きのうち、どれが根元のものかを見分ける）
+            var rootIds = new Dictionary<string, HashSet<string>>();
+            foreach (var f in files.Where(f => f.guid != null && f.text.Contains(descriptor)))
+            {
+                avatarPrefabs[f.guid] = Path.GetFileNameWithoutExtension(f.rel);
+                rootIds[f.guid] = new HashSet<string>(Regex.Matches(f.text, @"m_GameObject: \{fileID: (-?\d+)\}\s+m_Enabled: \d+\s+m_EditorHideFlags: \d+\s+m_Script: \{" + descriptor)
+                    .Cast<Match>().Select(m => m.Groups[1].Value));
+            }
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (var f in files.Where(f => f.guid != null && !avatarPrefabs.ContainsKey(f.guid)))
+                {
+                    var root = PrefabInstances(f.text, rootIds).FirstOrDefault(pi => avatarPrefabs.ContainsKey(pi.source));
+                    if (root.source == null) continue;
+                    avatarPrefabs[f.guid] = Path.GetFileNameWithoutExtension(f.rel);
+                    grew = true;
+                }
+            }
+            foreach (var f in files)
+            {
+                var names = f.text.Contains(descriptor) ? DescriptorObjectNames(f.text) : new List<string>();
+                // シーンに prefab のまま置いたアバター（名前はシーンで付け直した名前か、prefab の名前）
+                if (f.rel.EndsWith(".unity"))
+                    foreach (var pi in PrefabInstances(f.text, rootIds).Where(pi => avatarPrefabs.ContainsKey(pi.source)))
+                        if (!names.Contains(pi.name ?? avatarPrefabs[pi.source])) names.Add(pi.name ?? avatarPrefabs[pi.source]);
+                if (names.Count == 0 && !f.text.Contains(descriptor)) continue;
+                if (names.Count == 0) result.Add(new Candidate { file = f.rel, name = "" });
+                foreach (var n in names) result.Add(new Candidate { file = f.rel, name = n });
             }
             return result.OrderBy(c => c.file).ThenBy(c => c.name).ToList();
         }
 
-        /// <summary>シーン・prefab の YAML から、VRC Avatar Descriptor が付いた GameObject の名前を拾う（prefab のインスタンスの中にあるものは拾えない）。</summary>
+        /// <summary>
+        /// シーン・prefab の YAML から、VRC Avatar Descriptor が付いた GameObject の名前を拾う。
+        /// prefab のインスタンスの中にあるもの（GameObject が stripped で名前が書かれていない）は、インスタンスの m_Name の上書きから拾う。
+        /// </summary>
         static List<string> DescriptorObjectNames(string yaml)
         {
             var docs = Regex.Split(yaml, @"^--- !u!", RegexOptions.Multiline);
             var names = new Dictionary<string, string>();
+            // stripped の GameObject: id → (元の fileID, インスタンスの id)
+            var stripped = new Dictionary<string, (string source, string instance)>();
+            var instanceNames = new Dictionary<string, Dictionary<string, string>>();
             var owners = new List<string>();
             foreach (var doc in docs)
             {
                 var head = Regex.Match(doc, @"^(\d+) &(-?\d+)");
                 if (!head.Success) continue;
+                string id = head.Groups[2].Value;
                 if (head.Groups[1].Value == "1")
                 {
                     var name = Regex.Match(doc, @"^\s*m_Name: (.*)$", RegexOptions.Multiline);
-                    if (name.Success) names[head.Groups[2].Value] = name.Groups[1].Value.Trim();
+                    if (name.Success) names[id] = name.Groups[1].Value.Trim();
+                    var src = Regex.Match(doc, @"m_CorrespondingSourceObject: \{fileID: (-?\d+)");
+                    var inst = Regex.Match(doc, @"m_PrefabInstance: \{fileID: (-?\d+)\}");
+                    if (src.Success && inst.Success && inst.Groups[1].Value != "0") stripped[id] = (src.Groups[1].Value, inst.Groups[1].Value);
+                }
+                else if (head.Groups[1].Value == "1001")
+                {
+                    var map = new Dictionary<string, string>();
+                    foreach (Match m in Regex.Matches(doc, @"target: \{fileID: (-?\d+), guid: [0-9a-f]+, type: 3\}\s+propertyPath: m_Name\s+value: (.*)"))
+                        map[m.Groups[1].Value] = m.Groups[2].Value.Trim();
+                    instanceNames[id] = map;
                 }
                 else if (head.Groups[1].Value == "114" && doc.Contains($"m_Script: {{fileID: {DescriptorFileId}, guid: {DescriptorGuid}"))
                 {
@@ -148,7 +199,37 @@ namespace MmdWorld.EditorTools
                     if (go.Success) owners.Add(go.Groups[1].Value);
                 }
             }
-            return owners.Where(names.ContainsKey).Select(o => names[o]).Distinct().ToList();
+            var result = new List<string>();
+            foreach (var o in owners)
+            {
+                string n = names.TryGetValue(o, out var direct) ? direct : null;
+                if (string.IsNullOrEmpty(n) && stripped.TryGetValue(o, out var st) && instanceNames.TryGetValue(st.instance, out var map) && map.TryGetValue(st.source, out var renamed)) n = renamed;
+                if (!string.IsNullOrEmpty(n) && !result.Contains(n)) result.Add(n);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// シーン・prefab の YAML にある prefab のインスタンス（元の prefab の GUID と、根元の名前の上書き。上書きが無ければ name は null）。
+        /// 根元の上書きは、元の prefab の Descriptor の GameObject（rootIds）を指すもの。分からなければ、上書きが1つだけのときにそれを使う。
+        /// </summary>
+        static List<(string source, string name)> PrefabInstances(string yaml, Dictionary<string, HashSet<string>> rootIds)
+        {
+            var list = new List<(string, string)>();
+            foreach (var chunk in Regex.Split(yaml, @"^--- !u!1001 ", RegexOptions.Multiline).Skip(1))
+            {
+                int next = chunk.IndexOf("\n--- !u!", StringComparison.Ordinal);
+                string doc = next >= 0 ? chunk.Substring(0, next) : chunk;
+                var src = Regex.Match(doc, @"m_SourcePrefab: \{fileID: 100100000, guid: ([0-9a-f]{32})");
+                if (!src.Success) continue;
+                var renames = Regex.Matches(doc, @"target: \{fileID: (-?\d+), guid: [0-9a-f]+, type: 3\}\s+propertyPath: m_Name\s+value: (.*)").Cast<Match>().ToList();
+                string name = null;
+                if (rootIds.TryGetValue(src.Groups[1].Value, out var ids))
+                    name = renames.Where(m => ids.Contains(m.Groups[1].Value)).Select(m => m.Groups[2].Value.Trim()).FirstOrDefault();
+                if (name == null && renames.Count == 1) name = renames[0].Groups[2].Value.Trim();
+                list.Add((src.Groups[1].Value, name));
+            }
+            return list;
         }
 
         // ---- 2. 書き出す ----
@@ -232,7 +313,7 @@ namespace MmdWorld.EditorTools
 
         static void Import(Job job, Manifest manifest, Result result)
         {
-            string safe = MmdWorldLibrary.SafeName(manifest.name);
+            string safe = ImportName(job, manifest);
             string root = $"{ImportRoot}/{safe}";
             if (!manifest.baked) result.messages.Add("NDMF が無いプロジェクトなので、Modular Avatar などは適用せずにそのまま取り込んだ");
 
@@ -254,6 +335,15 @@ namespace MmdWorld.EditorTools
                 result.packages.Add($"{pkg.name} {pkg.version}");
             }
 
+            // 今回の書き出しで作られたもの（書き出した prefab と、NDMF のベイクの生成物）。アバターの名前で決まる場所に作られるので、
+            // アバターのプロジェクトの Unity は、前に同じ名前のアバターを書き出したときと同じ GUID を付け直す。別のシーンの同じ名前のアバターを
+            // 取り込むと、ワールドに元からあるもの（前のアバターの生成物）と GUID が重なるので、写すときに GUID を付け替え、参照も書き換える
+            string outDir = manifest.prefab.Substring(0, manifest.prefab.LastIndexOf('/') + 1);
+            // ベイクの生成物のフォルダ（ZZZ_GeneratedAssets/アバター名(Clone)）は前のベイクから残っていることがあるので、場所ではなく、書き出しを始めたあとに書かれたかで見分ける
+            bool Generated(string f) => f.StartsWith(outDir) || manifest.created.Any(c => f.StartsWith(c.TrimEnd('/') + "/"))
+                || File.GetLastWriteTime(Path.Combine(job.project, f)) >= job.started.AddSeconds(-2);
+            var remap = new Dictionary<string, string>();
+            var rewrite = new List<string>();
             foreach (string file in manifest.files)
             {
                 string src = Path.Combine(job.project, file);
@@ -262,17 +352,53 @@ namespace MmdWorld.EditorTools
                     // パッケージのものは、下でパッケージのフォルダごと写す
                     continue;
                 }
-                string guid = MetaGuid(src + ".meta");
-                if (guid != null && !string.IsNullOrEmpty(AssetDatabase.GUIDToAssetPath(guid)) && File.Exists(Path.Combine(ProjectRoot, AssetDatabase.GUIDToAssetPath(guid))))
+                bool generated = Generated(file);
+                if (!generated)
                 {
-                    result.skipped++;
+                    string guid = MetaGuid(src + ".meta");
+                    if (guid != null && !string.IsNullOrEmpty(AssetDatabase.GUIDToAssetPath(guid)) && File.Exists(Path.Combine(ProjectRoot, AssetDatabase.GUIDToAssetPath(guid))))
+                    {
+                        result.skipped++;
+                        continue;
+                    }
+                }
+                // 書き出した prefab は root の直下に取り込んだ名前で（ほかのシーンの同じ名前のアバターと見分ける）、ほかは元の場所を root の下に再現する
+                string dst = file == manifest.prefab ? Path.Combine(ProjectRoot, root, safe + ".prefab")
+                    : Path.Combine(ProjectRoot, root, file.StartsWith(outDir) ? file.Substring(outDir.Length) : file.Substring("Assets/".Length));
+                if (!generated)
+                {
+                    CopyWithMeta(src, dst);
+                    result.copied++;
                     continue;
                 }
-                // 書き出した prefab とベイクの生成物は root の直下に、それ以外は元の場所を root の下に再現する
-                string rel = file.StartsWith("Assets/MmdWorldAvatarExportOut/") ? file.Substring("Assets/MmdWorldAvatarExportOut/".Length) : file.Substring("Assets/".Length);
-                CopyWithMeta(src, Path.Combine(ProjectRoot, root, rel));
+                string srcGuid = MetaGuid(src + ".meta");
+                // 取り込み直しなら前の GUID のまま（設定から外れないように）。新しく置くなら、ワールドで使われている GUID は付け替える
+                string dstGuid = MetaGuid(dst + ".meta");
+                if (dstGuid == null && srcGuid != null && !string.IsNullOrEmpty(AssetDatabase.GUIDToAssetPath(srcGuid))) dstGuid = Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(src, dst, true);
+                if (File.Exists(src + ".meta"))
+                {
+                    string meta = File.ReadAllText(src + ".meta");
+                    if (srcGuid != null && dstGuid != null && dstGuid != srcGuid)
+                    {
+                        meta = Regex.Replace(meta, @"^guid: [0-9a-f]{32}", "guid: " + dstGuid, RegexOptions.Multiline);
+                        remap[srcGuid] = dstGuid;
+                    }
+                    File.WriteAllText(dst + ".meta", meta);
+                }
+                if (YamlExtensions.Contains(Path.GetExtension(dst).ToLowerInvariant())) rewrite.Add(dst);
                 result.copied++;
             }
+            // 付け替えた GUID への参照を、写した生成物の中で書き換える
+            foreach (string path in rewrite)
+            {
+                string text = File.ReadAllText(path);
+                if (!text.StartsWith("%YAML")) continue;
+                string replaced = Regex.Replace(text, @"guid: ([0-9a-f]{32})", m => remap.TryGetValue(m.Groups[1].Value, out var g) ? "guid: " + g : m.Value);
+                if (replaced != text) File.WriteAllText(path, replaced);
+            }
+            if (remap.Count > 0) result.messages.Add($"前に取り込んだアバターの生成物と GUID が重なったので、{remap.Count} 個を付け替えた");
             foreach (string pkg in copyPackages)
             {
                 // シェーダーの include などが相対パスなので、フォルダの形のまま写す。スクリプトは写さない
@@ -280,6 +406,7 @@ namespace MmdWorld.EditorTools
                 CopyDirectory(Path.Combine(job.project, "Packages", pkg), Path.Combine(ProjectRoot, ImportRoot, "_Packages", pkg));
             }
 
+            File.WriteAllText(Path.Combine(ProjectRoot, root, SourceMarker), SourceKey(job, manifest));
             AssetDatabase.Refresh();
             string prefabPath = $"{root}/{safe}.prefab";
             result.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
@@ -288,12 +415,69 @@ namespace MmdWorld.EditorTools
             var settings = MmdWorldSettings.LoadOrCreate();
             Undo.RecordObject(settings, "アバターの取り込み");
             var list = job.role == Role.Preview ? settings.previewDancers : settings.slotAvatars;
-            if (!list.Contains(result.prefab)) list.Add(result.prefab);
+            // 取り込み直すと prefab の GUID は保つが、中の根元の fileID は書き出すたびに変わるので、設定の参照が切れる（Missing）。
+            // 同じ GUID を指す切れた参照は、新しい prefab に置き換える（並び順は保つ）
+            int at = RemoveStaleReferences(settings, job.role == Role.Preview ? "previewDancers" : "slotAvatars", list, prefabPath);
+            if (!list.Contains(result.prefab)) list.Insert(at >= 0 ? Mathf.Min(at, list.Count) : list.Count, result.prefab);
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             if (manifest.removedComponents.Count > 0)
                 result.messages.Add("外した部品: " + string.Join("、", manifest.removedComponents.Select(n => n.Split('.').Last()).Distinct()));
         }
+
+        /// <summary>取り込んだフォルダに置く、どのプロジェクトのどのファイルのどのアバターから取り込んだかの印（. で始まるので Unity は読まない）</summary>
+        public const string SourceMarker = ".mmdworld-source";
+
+        public static string SourceKey(Job job, Manifest manifest) =>
+            Path.GetFullPath(job.project).TrimEnd('\\', '/') + "|" + job.candidate.file + "|" + manifest.name;
+
+        /// <summary>
+        /// 取り込む先のフォルダと prefab の名前。アバターの名前のフォルダが、ほかのところ（同じプロジェクトの別のシーンなど）から取り込んだもので埋まっていれば、
+        /// シーン（か prefab）の名前を付けて分ける（衣装ごとにシーンを分けたプロジェクトでは、どのシーンのアバターも同じ名前のため）。同じところからなら上書きする。
+        /// </summary>
+        public static string ImportName(Job job, Manifest manifest)
+        {
+            string key = SourceKey(job, manifest);
+            string baseName = MmdWorldLibrary.SafeName(manifest.name);
+            bool Free(string n)
+            {
+                string dir = Path.Combine(ProjectRoot, ImportRoot, n);
+                if (!Directory.Exists(dir)) return true;
+                string marker = Path.Combine(dir, SourceMarker);
+                return File.Exists(marker) && File.ReadAllText(marker) == key;
+            }
+            if (Free(baseName)) return baseName;
+            string withFile = baseName + "_" + MmdWorldLibrary.SafeName(Path.GetFileNameWithoutExtension(job.candidate.file));
+            if (Free(withFile)) return withFile;
+            for (int i = 2; ; i++)
+                if (Free(withFile + "_" + i)) return withFile + "_" + i;
+        }
+
+        /// <summary>
+        /// 設定の一覧 field のうち、prefabPath と同じ GUID を指しているのに読めない（fileID が変わって切れた）ものを外す。外した最初の位置を返す（無ければ -1）。
+        /// 切れた参照はオブジェクトからは GUID が分からないので、設定のファイル（YAML）の並びから読む。
+        /// </summary>
+        static int RemoveStaleReferences(MmdWorldSettings settings, string field, List<GameObject> list, string prefabPath)
+        {
+            string guid = AssetDatabase.AssetPathToGUID(prefabPath);
+            string file = Path.Combine(ProjectRoot, AssetDatabase.GetAssetPath(settings));
+            if (string.IsNullOrEmpty(guid) || !File.Exists(file)) return -1;
+            var m = Regex.Match(File.ReadAllText(file), $@"^  {field}:\r?\n((?:  - .*\r?\n)*)", RegexOptions.Multiline);
+            if (!m.Success) return -1;
+            var guids = Regex.Matches(m.Groups[1].Value, @"^  - \{fileID: -?\d+(?:, guid: ([0-9a-f]{32}))?", RegexOptions.Multiline).Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+            if (guids.Count != list.Count) return -1;
+            int first = -1;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i] != null || guids[i] != guid) continue;
+                list.RemoveAt(i);
+                first = i;
+            }
+            return first;
+        }
+
+        /// <summary>中身が YAML の、参照を書き換えられるアセット</summary>
+        static readonly HashSet<string> YamlExtensions = new HashSet<string> { ".prefab", ".asset", ".mat", ".controller", ".anim", ".overridecontroller", ".mask", ".physicmaterial", ".playable" };
 
         /// <summary>見た目に要るファイル（これを含むパッケージだけを写す）</summary>
         static readonly HashSet<string> RenderExtensions = new HashSet<string> { ".shader", ".cginc", ".hlsl", ".shadergraph", ".shadersubgraph", ".mat", ".png", ".psd", ".tga", ".jpg", ".exr", ".fbx" };

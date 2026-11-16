@@ -274,7 +274,7 @@ namespace MmdWorld.Vmd.Tests
         }
 
         /// <summary>
-        /// ステーション用の、区切りの時刻から始まる Controller（ステートの cycleOffset で開始位置をずらす）が、
+        /// ステーション用の、区切りの時刻から始まる Controller（Start から Dance への遷移の offset で開始位置をずらす）が、
         /// 座った瞬間にその時刻の姿勢から始まり、その後も時刻どおり進むか。
         /// </summary>
         [Test]
@@ -300,13 +300,13 @@ namespace MmdWorld.Vmd.Tests
                     {
                         var controller = new UnityEditor.Animations.AnimatorController();
                         controller.AddLayer("Base");
-                        var state = controller.layers[0].stateMachine.AddState("Dance");
-                        state.motion = inPlace;
+                        var state = SegmentStates.Build(controller.layers[0].stateMachine, inPlace, start / inPlace.length);
                         state.iKOnFeet = true;
-                        state.cycleOffset = start / inPlace.length;
                         rb.runtimeAnimatorController = controller;
                         rb.Rebind();
+                        // 座った次のフレームで Start から Dance へ移る（そのフレームの分だけ遅れて始まる）
                         rb.Update(0f);
+                        rb.Update(0.01f);
                         foreach (float after in new[] { 0f, 1f, 3f })
                         {
                             if (after > 0f) rb.Update(after - (after == 3f ? 1f : 0f));
@@ -314,7 +314,8 @@ namespace MmdWorld.Vmd.Tests
                             float d = 0f;
                             foreach (var bone in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand, HumanBodyBones.LeftFoot, HumanBodyBones.Head })
                                 d = Mathf.Max(d, Vector3.Distance(ra.GetBoneTransform(bone).position, rb.GetBoneTransform(bone).position));
-                            sb.Append($" {start}+{after}秒: {d * 100f:F1}cm");
+                            var info = rb.GetCurrentAnimatorStateInfo(0);
+                            sb.Append($" {start}+{after}秒: {d * 100f:F1}cm（{(info.IsName(SegmentStates.DanceState) ? "Dance" : "Start")} {info.normalizedTime * inPlace.length:F2}秒）");
                             worst = Mathf.Max(worst, d);
                         }
                         rb.runtimeAnimatorController = null;

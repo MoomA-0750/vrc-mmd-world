@@ -142,6 +142,40 @@ namespace MmdWorld.EditorTools
                 var avatars = AvatarImporter.FindAvatars(fakeProject);
                 Check(AvatarImporter.IsAvatarProject(fakeProject) && avatars.Count == 1 && avatars[0].name == "テストのアバター" && avatars[0].file == "Assets/Scene/a.unity",
                       "アバターのプロジェクトのシーンから、Avatar Descriptor の付いたアバターだけを見つける: " + string.Join(", ", avatars));
+                // シーンに prefab のまま置いたアバター（シーンのファイルに Descriptor が無い）と、prefab の中の Descriptor が stripped で書かれたシーン
+                const string avatarPrefabGuid = "0123456789abcdef0123456789abcdef";
+                File.WriteAllText(Path.Combine(fakeProject, "Assets", "ベース.prefab"),
+                    "%YAML 1.1\n--- !u!1 &500\nGameObject:\n  m_Name: ベース\n--- !u!114 &501\nMonoBehaviour:\n  m_ObjectHideFlags: 0\n  m_GameObject: {fileID: 500}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n" +
+                    "  m_Script: {fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}\n");
+                File.WriteAllText(Path.Combine(fakeProject, "Assets", "ベース.prefab.meta"), "fileFormatVersion: 2\nguid: " + avatarPrefabGuid + "\n");
+                string Instance(string id, string rename) => $"--- !u!1001 &{id}\nPrefabInstance:\n  m_Modification:\n    m_Modifications:\n" +
+                    (rename == null ? "" : $"    - target: {{fileID: 777, guid: {avatarPrefabGuid}, type: 3}}\n      propertyPath: m_IsActive\n      value: 1\n" +
+                                           $"    - target: {{fileID: 500, guid: {avatarPrefabGuid}, type: 3}}\n      propertyPath: m_Name\n      value: {rename}\n" +
+                                           $"    - target: {{fileID: 778, guid: {avatarPrefabGuid}, type: 3}}\n      propertyPath: m_Name\n      value: Armature(服)\n") +
+                    $"  m_SourcePrefab: {{fileID: 100100000, guid: {avatarPrefabGuid}, type: 3}}\n";
+                File.WriteAllText(Path.Combine(fakeProject, "Assets", "Scene", "衣装A.unity"), "%YAML 1.1\n" + Instance("900", "衣装Aのアバター"));
+                File.WriteAllText(Path.Combine(fakeProject, "Assets", "Scene", "素のまま.unity"), "%YAML 1.1\n" + Instance("910", null));
+                File.WriteAllText(Path.Combine(fakeProject, "Assets", "Scene", "衣装B.unity"), "%YAML 1.1\n" + Instance("920", "衣装Bのアバター") +
+                    "--- !u!1 &921 stripped\nGameObject:\n  m_CorrespondingSourceObject: {fileID: 500, guid: " + avatarPrefabGuid + ", type: 3}\n  m_PrefabInstance: {fileID: 920}\n" +
+                    "--- !u!114 &922 stripped\nMonoBehaviour:\n  m_PrefabInstance: {fileID: 920}\n  m_GameObject: {fileID: 921}\n  m_Script: {fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}\n");
+                avatars = AvatarImporter.FindAvatars(fakeProject);
+                string Found(string file) => string.Join("/", avatars.Where(a => a.file == file).Select(a => a.name));
+                Check(Found("Assets/Scene/衣装A.unity") == "衣装Aのアバター" && Found("Assets/Scene/素のまま.unity") == "ベース" && Found("Assets/Scene/衣装B.unity") == "衣装Bのアバター" && Found("Assets/ベース.prefab") == "ベース",
+                      "シーンに prefab のまま置いたアバターも、シーンで付けた名前で見つける: " + string.Join(", ", avatars));
+
+                // 同じ名前のアバターを別のシーンから取り込むと、シーンの名前を付けた別のフォルダになる。同じシーンからなら同じフォルダ
+                string importDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), AvatarImporter.ImportRoot);
+                var manifestA = new AvatarImporter.Manifest { name = "自己テストのアバター" };
+                var jobA = new AvatarImporter.Job { project = fakeProject, candidate = new AvatarImporter.Candidate { file = "Assets/Scene/衣装A.unity" } };
+                var jobB = new AvatarImporter.Job { project = fakeProject, candidate = new AvatarImporter.Candidate { file = "Assets/Scene/衣装B.unity" } };
+                string first = AvatarImporter.ImportName(jobA, manifestA);
+                Directory.CreateDirectory(Path.Combine(importDir, first));
+                File.WriteAllText(Path.Combine(importDir, first, AvatarImporter.SourceMarker), AvatarImporter.SourceKey(jobA, manifestA));
+                string again = AvatarImporter.ImportName(jobA, manifestA);
+                string other = AvatarImporter.ImportName(jobB, manifestA);
+                Directory.Delete(Path.Combine(importDir, first), true);
+                Check(first == "自己テストのアバター" && again == first && other == "自己テストのアバター_衣装B",
+                      $"同じ名前のアバターは、別のシーンからならシーンの名前を付けて分ける: {first} / {again} / {other}");
                 Directory.Delete(fakeProject, true);
 
                 // 音のずれを合わせるウィンドウが使う、モーションの動きの大きさ
@@ -213,7 +247,7 @@ namespace MmdWorld.EditorTools
                     Check(index >= 0 && sys.TrackFor(index, 4) == sys.songPartStart[index] + 1, "枠5 は 2人目のパートを踊る（枠の順に割り当てて繰り返す）");
                     Check(index >= 0 && sys.trackOffsets.Length == sys.trackNames.Length && sys.trackOffsets[sys.songPartStart[index] + 1] == new Vector3(0.5f, 0f, 0.25f)
                           && sys.trackOffsets[sys.songPartStart[index] + 2] == Vector3.zero, "パートごとの立ち位置のずれがトラックに入る（y は 0、書いていないパートは 0）");
-                    var clip = controller != null ? controller.layers[0].stateMachine.defaultState.motion as AnimationClip : null;
+                    var clip = controller != null ? MmdWorld.Vmd.SegmentStates.Dance(controller).motion as AnimationClip : null;
                     var binding = clip != null ? AnimationUtility.GetCurveBindings(clip).FirstOrDefault(b => b.propertyName == "blendShape.あ") : default;
                     var curve = clip != null && binding.propertyName != null ? AnimationUtility.GetEditorCurve(clip, binding) : null;
                     Check(curve != null && Mathf.Abs(curve.Evaluate(1f) - 77f) < 0.5f,
@@ -233,10 +267,10 @@ namespace MmdWorld.EditorTools
                     int lagPer = WorldBuilder.CatchUpVariants - 1;
                     var seg1 = system.segmentControllers[1] as UnityEditor.Animations.AnimatorController;
                     var lag2 = system.lagControllers.Length > 1 * lagPer + 1 ? system.lagControllers[1 * lagPer + 1] as UnityEditor.Animations.AnimatorController : null;
-                    var s1 = seg1 != null ? seg1.layers[0].stateMachine.defaultState : null;
-                    var l2 = lag2 != null ? lag2.layers[0].stateMachine.defaultState : null;
+                    var s1 = seg1 != null ? MmdWorld.Vmd.SegmentStates.Dance(seg1) : null;
+                    var l2 = lag2 != null ? MmdWorld.Vmd.SegmentStates.Dance(lag2) : null;
                     float length = s1 != null && s1.motion != null ? ((AnimationClip)s1.motion).length : 0f;
-                    float diff = s1 != null && l2 != null ? (l2.cycleOffset - s1.cycleOffset) * length : -1f;
+                    float diff = s1 != null && l2 != null ? (MmdWorld.Vmd.SegmentStates.NormalizedStart(lag2) - MmdWorld.Vmd.SegmentStates.NormalizedStart(seg1)) * length : -1f;
                     Check(system.lagControllers.Length == segTotal * lagPer && system.lagInPlaceControllers.Length == segTotal * lagPer
                           && system.lagControllers.All(c => c != null) && system.catchUpVariants == WorldBuilder.CatchUpVariants
                           && Mathf.Abs(diff - 2 * WorldBuilder.CatchUpStep) < 0.01f && l2.motion == s1.motion,
@@ -247,7 +281,8 @@ namespace MmdWorld.EditorTools
                     {
                         float FxWeight(RuntimeAnimatorController c)
                         {
-                            var b = (c as UnityEditor.Animations.AnimatorController)?.layers[0].stateMachine.defaultState.behaviours.FirstOrDefault(x => x.GetType() == layerControl);
+                            var ac = c as UnityEditor.Animations.AnimatorController;
+                            var b = ac != null ? MmdWorld.Vmd.SegmentStates.Dance(ac).behaviours.FirstOrDefault(x => x.GetType() == layerControl) : null;
                             return b != null ? (float)layerControl.GetField("goalWeight").GetValue(b) : -1f;
                         }
                         Check(FxWeight(system.segmentControllers[0]) == 0f && FxWeight(system.lagInPlaceControllers[0]) == 0f && FxWeight(system.restoreControllers[0]) == 1f,
@@ -258,7 +293,10 @@ namespace MmdWorld.EditorTools
                         Check(slots.All(s => s.restoreStation != null && s.restoreStation.animatorController == system.restoreControllers[0] && !s.stations.Contains(s.restoreStation)),
                               "どの枠にも、戻す Controller が入ったままの、戻す専用のステーションがある");
                     Check(system.lagControllers.Concat(system.lagInPlaceControllers).Cast<UnityEditor.Animations.AnimatorController>()
-                          .All(c => c.layers[0].stateMachine.defaultState.cycleOffset < 1f), "遅れを取り戻す版は曲の終わりを越えない");
+                          .All(c => MmdWorld.Vmd.SegmentStates.NormalizedStart(c) < 1f), "遅れを取り戻す版は曲の終わりを越えない");
+                    Check(system.segmentControllers.Concat(system.lagControllers).Cast<UnityEditor.Animations.AnimatorController>()
+                          .All(c => MmdWorld.Vmd.SegmentStates.Dance(c).cycleOffset == 0f && c.layers[0].stateMachine.defaultState.name == MmdWorld.Vmd.SegmentStates.StartState),
+                          "区切りの Controller は、ステートの cycleOffset ではなく、Start から Dance への遷移の offset で頭出しする（VRChat のステーションは cycleOffset を無視した）");
                 }
                 int timesTotal = MmdWorldLibrary.Songs().Sum(sg => MmdWorldLibrary.Segments(sg).Count);
                 Check(system.segmentCount.Length == songCount && system.segmentTimes.Length == timesTotal && system.segmentTimes[system.segmentStart.Last()] == 0f, "区切りの表が曲ごとに 0 秒から並ぶ");
@@ -269,6 +307,11 @@ namespace MmdWorld.EditorTools
                 int expectedSlotAvatars = local != null ? 2 : 1;
                 Check(system.slotAvatars.Length == expectedSlotAvatars && system.slotAvatarNames.Length == expectedSlotAvatars, "枠で踊らせるアバターが置かれる（重複は1体）: " + system.slotAvatars.Length);
                 Check(system.slotAvatars.All(a => a != null && !a.gameObject.activeSelf && a.runtimeAnimatorController != null), "枠のアバターは最初は隠れていて、踊りの Animator が付いている");
+                Check(system.slotAvatars.All(a => a.cullingMode == AnimatorCullingMode.AlwaysAnimate && a.GetComponentsInChildren<SkinnedMeshRenderer>(true).All(r => r.updateWhenOffscreen)),
+                      "枠のアバターは見えていなくても動き続け、踊りで動いてもメッシュが消えない（毎フレーム見える範囲を測り直す）");
+                var previewStates = ((UnityEditor.Animations.AnimatorController)system.slotAvatars.First().runtimeAnimatorController).layers[0].stateMachine.states.Select(st => st.state.name).ToList();
+                Check(Enumerable.Range(0, system.trackNames.Length).All(t => previewStates.Contains("Track" + t) && previewStates.Contains("Track" + t + "_InPlace")),
+                      "枠のアバターの Controller に、トラックごとの移動ありと「その場」のステートがある");
                 Check(system.uiCopies == 2 && system.slotTexts.Length == 8 && system.songRowTexts.Length == 14 && system.modelRowTexts.Length == 14
                       && UnityEngine.Object.FindObjectsOfType<DanceButton>(true).Count(b => b.eventName == nameof(DanceSystem.SlotButton)) == 8,
                       "タブレットと舞台の横のパネルの両方に、枠の列（4つ）と左右の一覧（7行ずつ）がある");

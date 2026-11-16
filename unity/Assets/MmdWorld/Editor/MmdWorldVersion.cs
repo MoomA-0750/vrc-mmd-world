@@ -19,7 +19,7 @@ namespace MmdWorld.EditorTools
         /// 土台の版（major.minor.patch）。作る人のワールドに影響する変更（設定・シーンの作り・土台のフォルダの中身・曲の扱い）をしたら上げ、CHANGELOG.md に「更新のしかた」を書く。
         /// 組み立て直すだけで済む変更は patch か minor、作る人の手作業が要る変更は major を上げる
         /// </summary>
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         /// <summary>書き出した土台に入れる、その版の土台のファイルの一覧。開発用のリポジトリには置かない（置くと、あとから足したファイルが古いファイルに見える）</summary>
         public const string ManifestPath = "Assets/MmdWorld/Editor/FrameworkManifest.txt";

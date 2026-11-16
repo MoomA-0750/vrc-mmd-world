@@ -81,10 +81,10 @@ namespace MmdWorld
         public float driveSpeed = 1.5f;
         [Tooltip("枠の位置からどこまで離れられるか（メートル）")]
         public float driveRadius = 4f;
-        [Tooltip("VR: シークやループのつなぎ目で座り直すとき、座ってから動いた分（OVR Advanced Settings の Space Drag や、実際に歩いた分）だけ枠をずらす。" +
-                 "VRChat は座るたびに視点をステーションに合わせ直すので、ずらさないと元の場所に戻される")]
+        [Tooltip("VR: シーク・ループのつなぎ目・「その場」の切り替えで座り直したとき、VRChat が視点をステーションに合わせ直して飛ばした分だけ枠をずらし、視点を座り直す前の場所に戻す" +
+                 "（歩いた分や OVR Advanced Settings の Space Drag で動いた分が消えないように）")]
         public bool keepPlayspaceOffset = true;
-        [Tooltip("座り直すときに枠をずらすのは、座ってから頭がこれ以上（メートル）動いていたときだけ（頭の揺れで少しずつずれていかないように）")]
+        [Tooltip("座り直したあとに視点がこれ以上（メートル、水平）飛んでいたときだけ戻す")]
         public float playspaceOffsetMin = 0.1f;
 
         [Header("区切り（ワールドを組み立てるメニューが入れる）")]
@@ -167,11 +167,12 @@ namespace MmdWorld
         VRCStation _restoreStation;
         /// <summary>シークを受けたあと、次に区切りをまたいだところで、もう一方のステーションへ乗り換える</summary>
         bool _switchPending;
-        /// <summary>座った直後の、枠のステーションの根元から見た視点（頭のトラッキング）の位置。座り直すとき、ここから動いた分だけ枠をずらす（keepPlayspaceOffset）</summary>
-        Vector3 _seatHead;
-        bool _seatHeadKnown;
-        /// <summary>座り直したら枠に足す、座ってから動いた分（ステーションの根元の向きで）</summary>
-        Vector3 _pendingSeatOffset;
+        /// <summary>座り直す直前の、ワールドでの視点（頭のトラッキング）の位置。座り直したあと視点がここから飛んでいたら、その分だけ枠をずらして戻す（keepPlayspaceOffset）</summary>
+        Vector3 _preSeatHead;
+        bool _seatCorrecting;
+        int _seatChecks;
+        /// <summary>前に測った、視点が飛んだ分（2回続けて同じだけ飛んでいたら戻す。座った直後の一瞬だけ違う値が出ることがあるため）</summary>
+        Vector3 _lastSeatJump;
         bool _previewStarted;
         int _currentSegment = -2;
         int _handledSeekSeq;
@@ -276,6 +277,15 @@ namespace MmdWorld
                 + " キー " + (Input.GetKey(KeyCode.W) ? "W" : "") + (Input.GetKey(KeyCode.A) ? "A" : "") + (Input.GetKey(KeyCode.S) ? "S" : "") + (Input.GetKey(KeyCode.D) ? "D" : "")
                 + " 軸 " + Input.GetAxisRaw("Horizontal").ToString("F1") + "," + Input.GetAxisRaw("Vertical").ToString("F1");
             line += " / 曲 " + (_playing ? CurrentTime().ToString("F1") : "-");
+            // ワールドのアバターの腰の位置（2つのクライアントで同じ時刻に同じ位置なら、踊りがそろっている）
+            for (int s = 0; s < slots.Length; s++)
+            {
+                if (slots[s] == null || slots[s].GetAvatarIndex() < 0 || slots[s].GetAvatarIndex() >= SlotAvatarCount()) continue;
+                var avatar = slotAvatars[slots[s].GetAvatarIndex()];
+                if (avatar == null || !avatar.gameObject.activeInHierarchy) continue;
+                var hips = avatar.GetBoneTransform(HumanBodyBones.Hips);
+                line += " / ワールドのアバター 枠" + (s + 1) + " " + avatar.name + (slots[s].IsInPlace() ? "（その場）" : "") + " 腰 " + (hips != null ? hips.position.ToString("F2") : "-");
+            }
             // 全員の、足元と腰の高さ（ほかの人の手元でアバターが浮いて見えるかの確かめ）
             var players = VRCPlayerApi.GetPlayers(new VRCPlayerApi[VRCPlayerApi.GetPlayerCount()]);
             foreach (var p in players)
@@ -327,6 +337,12 @@ namespace MmdWorld
                 return;
             }
             if (autoTestScenario != 2 && slots.Length > 0 && slots[0] != null) slots[0].ClaimForLocal();
+            // ワールドのアバターがあれば、最後の枠に置いて一緒に踊らせる（時刻のそろい方・見た目の確かめ）
+            if ((autoTestScenario == 0 || autoTestScenario == 1) && SlotAvatarCount() > 0 && slots.Length > 2 && slots[slots.Length - 1] != null)
+            {
+                Debug.Log("[MmdWorld] 自動確認: 枠" + slots.Length + " に " + SlotAvatarName(0) + " を置く");
+                slots[slots.Length - 1].SetAvatar(0);
+            }
             if (autoTestScenario == 2)
             {
                 // タブレットから操作する: 出す → 踊る → 再生 → 20 秒後に区切り ≫ → 35 秒後に停止 → 閉じる
@@ -368,9 +384,17 @@ namespace MmdWorld
                 SendCustomEventDelayedSeconds(nameof(_AutoTestStop), countdownSeconds + 35f);
                 return;
             }
-            // シークも試す: 始まって 20 秒で1つ先へ、35 秒で1つ前へ
+            // シークも試す: 始まって 20 秒で1つ先へ、35 秒で1つ前へ。48 秒で「その場」をオンにし（自分の枠とワールドのアバターの枠）、60 秒でオフに戻す
             SendCustomEventDelayedSeconds(nameof(_AutoTestSeekForward), 23f);
             SendCustomEventDelayedSeconds(nameof(_AutoTestSeekBack), 38f);
+            SendCustomEventDelayedSeconds(nameof(_AutoTestToggleInPlace), 48f);
+            SendCustomEventDelayedSeconds(nameof(_AutoTestToggleInPlace), 60f);
+        }
+
+        public void _AutoTestToggleInPlace()
+        {
+            Debug.Log("[MmdWorld] 自動確認: その場を切り替える");
+            ToggleInPlace();
         }
 
         public void _AutoTestKeepOffset()
@@ -590,6 +614,7 @@ namespace MmdWorld
         {
             if (!CanOperate()) return;
             TakeOwnership();
+            RebaseStartTime();
             _loop = !_loop;
             Debug.Log("[MmdWorld] ループ: " + _loop);
             Commit();
@@ -604,6 +629,7 @@ namespace MmdWorld
             // 終了は開始より後ろ（同じ区切りなら、その区切りの終わりまで）
             if (end >= 0 && end <= start) end = start + 1 > last ? -1 : start + 1;
             TakeOwnership();
+            RebaseStartTime();
             _rangeStart = start;
             _rangeEnd = end;
             Debug.Log("[MmdWorld] 範囲: 区切り " + start + "〜" + (end < 0 ? "終わり" : end.ToString()));
@@ -927,6 +953,16 @@ namespace MmdWorld
             Debug.Log("[MmdWorld] その場で踊る: " + _preferInPlace);
             ApplyInPlace();
             if (_localStation != null) _switchPending = true;
+            // ワールドのアバターの枠にも入れる（みんなの見え方が変わるので、操作の権限がある人だけ）
+            if (permissions == null || permissions.LocalCanOperate())
+                foreach (var slot in slots)
+                    if (slot != null && slot.GetAvatarIndex() >= 0) slot.SetAvatarInPlace(_preferInPlace);
+        }
+
+        /// <summary>自分が「その場」を選んでいるか（ワールドのアバターを枠に置くとき、この選択で踊らせる）。</summary>
+        public bool PrefersInPlace()
+        {
+            return _preferInPlace;
         }
 
         /// <summary>自分の枠に「その場で踊る」を入れ、ボタンの文字を今の状態にする。</summary>
@@ -1014,14 +1050,11 @@ namespace MmdWorld
 
             if (t >= end)
             {
+                // ループのときは CurrentTime が折り返すので、ここに来るのはループでないときだけ
                 if (Networking.IsOwner(gameObject))
                 {
-                    if (_loop) SeekTo(_rangeStart);
-                    else
-                    {
-                        _playing = false;
-                        Commit();
-                    }
+                    _playing = false;
+                    Commit();
                 }
                 else if (t > end + 1f) StopLocal();
                 return;
@@ -1042,16 +1075,37 @@ namespace MmdWorld
             return false;
         }
 
-        /// <summary>いまの曲の時刻（秒）。</summary>
+        /// <summary>
+        /// いまの曲の時刻（秒）。ループのときは、範囲の終わりを越えた分を範囲の頭へ折り返す。
+        /// つなぎ目は全員の手元で同じ時刻から決まるので、持ち主のシークを待たずに、全員が同じ瞬間に頭へ戻る。
+        /// </summary>
         float CurrentTime()
         {
-            return (float)(Networking.GetServerTimeInSeconds() - _startTime);
+            float t = (float)(Networking.GetServerTimeInSeconds() - _startTime);
+            if (!_loop || _songIndex < 0 || _songIndex >= SongCount()) return t;
+            float start = SegmentTime(_songIndex, _rangeStart);
+            float end = RangeEndTime(_songIndex);
+            if (t < end || end - start <= 0.01f) return t;
+            return start + Mathf.Repeat(t - end, end - start);
+        }
+
+        /// <summary>持ち主: いまの曲の時刻を保ったまま、開始時刻を付け直す（ループや範囲を変えると、折り返しの計算が変わるため）。</summary>
+        void RebaseStartTime()
+        {
+            if (!_playing) return;
+            _startTime = Networking.GetServerTimeInSeconds() - CurrentTime();
         }
 
         void UpdateSegment(int song, float t)
         {
             int k = t < 0f ? -1 : SegmentAt(song, t);
             bool crossed = k != _currentSegment;
+            // ループのつなぎ目で範囲の頭へ戻った: 座っている踊り手は、頭の区切りの Controller へ乗り換える
+            if (crossed && k >= 0 && k < _currentSegment && _localStation != null)
+            {
+                Debug.Log("[MmdWorld] ループのつなぎ目: 区切り " + _currentSegment + " → " + k);
+                _switchPending = true;
+            }
             _currentSegment = k;
             if (k < 0) return;
             // 枠ごとに、その枠が踊るパートの Controller を両方のステーションに入れる（座っている人の踊りは、座り直すまで変わらない）。
@@ -1068,6 +1122,8 @@ namespace MmdWorld
                 {
                     var station = slot.GetStation(i);
                     if (station == null || station.animatorController == controller) continue;
+                    // 自分が座っているステーションは差し替えない（座っている間に差し替えると、VRChat が座り直させて視点が戻るおそれがある）
+                    if (station == _localStation || station == _restoreStation) continue;
                     if (!crossed && IsStationOccupied(s, i)) continue;
                     station.animatorController = controller;
                 }
@@ -1202,10 +1258,20 @@ namespace MmdWorld
             }
         }
 
+        /// <summary>
+        /// お手本とワールドのアバターを、曲の時刻 t に合わせる。合わせ直すのは、状態が変わったとき（シーク・ループのつなぎ目・枠の割り当てなど）と、
+        /// 前に合わせてからの手元の時計と曲の時刻がずれたとき（処理落ちで Animator が遅れた・ループで時刻が戻った）だけ。
+        /// 始まる前（t &lt; 0、カウントダウンやシークの手前）は最初の姿勢で止めておき、0 秒になったところで流し始める。
+        /// </summary>
         void SyncPreview(int song, float t, float length)
         {
-            if (_previewStarted) return;
+            bool hold = t < 0f;
+            if (_previewStarted && hold == _previewHolding && Mathf.Abs((Time.time - _previewPlayedAt) - (t - _previewPlayedT)) < animResyncThreshold) return;
             _previewStarted = true;
+            _previewHolding = hold;
+            _previewPlayedAt = Time.time;
+            _previewPlayedT = t;
+            float at = Mathf.Max(0f, t);
             // お手本は、先頭から順にパートを踊る（複数人のモーションなら、お手本の並びで隊形が分かる）
             bool formation = IsFormation(song);
             for (int i = 0; i < previewDancers.Length; i++)
@@ -1216,10 +1282,18 @@ namespace MmdWorld
                 if (_previewBase != null && i < _previewBase.Length)
                     dancer.transform.position = _previewBase[i] + (formation ? dancer.transform.rotation * TrackOffset(track) : Vector3.zero);
                 float trackLength = trackLengths != null && track < trackLengths.Length ? trackLengths[track] : length;
-                dancer.Play("Track" + track, 0, trackLength > 0f ? Mathf.Clamp01(t / trackLength) : 0f);
+                dancer.speed = hold ? 0f : 1f;
+                dancer.Play("Track" + track, 0, trackLength > 0f ? Mathf.Clamp01(at / trackLength) : 0f);
             }
-            PlaySlotAvatars();
+            PlaySlotAvatars(true, t);
         }
+
+        /// <summary>お手本とワールドのアバターを、最後に合わせたときの手元の時刻と曲の時刻、止めて待っているか</summary>
+        float _previewPlayedAt;
+        float _previewPlayedT;
+        bool _previewHolding;
+        [Tooltip("お手本・ワールドのアバターの踊りが、曲の時刻からこの秒数以上ずれたら合わせ直す")]
+        public float animResyncThreshold = 0.1f;
 
         void SeatLocalDancer(int segment)
         {
@@ -1230,9 +1304,12 @@ namespace MmdWorld
                 var station = slot.GetStation(0);
                 if (_localStation == station) station = slot.GetStation(1);
                 if (station == null) return;
-                // VR では、座り直すと VRChat が視点をステーションに合わせ直し、Space Drag などで動いた分が消える。動いた分を覚えておき、座ったら枠をその分ずらす
-                _pendingSeatOffset = _localStation != null ? SeatDrift(slot) : Vector3.zero;
-                _seatHeadKnown = false;
+                // VR では、座り直すと VRChat が視点をステーション（アバターの頭）に合わせ直し、歩いた分や Space Drag で動いた分が消える。
+                // 座り直す前の視点の位置を覚えておき、座ったあとに視点が飛んだ分だけ枠をずらして戻す
+                _seatCorrecting = _localStation != null && keepPlayspaceOffset && Networking.LocalPlayer.IsUserInVR();
+                _preSeatHead = Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+                _seatChecks = 0;
+                _lastSeatJump = Vector3.zero;
                 _localStation = station;
                 station.UseStation(Networking.LocalPlayer);
                 Debug.Log("[MmdWorld] 自分を " + slot.transform.parent.name + " の " + station.gameObject.name + " に座らせた（区切り " + segment + "、" + station.animatorController.name + "）");
@@ -1303,8 +1380,15 @@ namespace MmdWorld
         {
             if (station == _localStation)
             {
-                ApplySeatOffset();
-                SendCustomEventDelayedSeconds(nameof(_MeasureSeatHead), 0.5f);
+                // VRChat が視点を合わせ直すのが座った合図と同じフレームとは限らないので、何度か見て、飛んでいたら戻す
+                if (_seatCorrecting)
+                {
+                    SendCustomEventDelayedFrames(nameof(_CorrectSeatView), 1);
+                    SendCustomEventDelayedFrames(nameof(_CorrectSeatView), 3);
+                    SendCustomEventDelayedSeconds(nameof(_CorrectSeatView), 0.2f);
+                    SendCustomEventDelayedSeconds(nameof(_CorrectSeatView), 0.4f);
+                    SendCustomEventDelayedSeconds(nameof(_CorrectSeatView), 0.7f);
+                }
                 return;
             }
             if (station == _restoreStation) return;
@@ -1313,41 +1397,34 @@ namespace MmdWorld
             LeaveLocalStation();
         }
 
-        /// <summary>座ってから視点（頭のトラッキング）が動いた分（水平だけ、ステーションの根元の向きで）。VR で keepPlayspaceOffset のときだけ。少しなら 0</summary>
-        Vector3 SeatDrift(DanceSlot slot)
+        /// <summary>
+        /// 座り直したあと、視点が座り直す前の位置から（水平に）playspaceOffsetMin 以上、2回続けて同じだけ飛んでいたら、その分だけ自分の枠をずらして戻す。
+        /// 座っている間は視点がステーションと一緒に動くので、ステーションの親（枠）をずらせば視点も戻る。ずらした分は「踊りながら動く」と同じく全員に同期され、止めると戻る。
+        /// </summary>
+        public void _CorrectSeatView()
         {
-            if (!keepPlayspaceOffset || !_seatHeadKnown || !Networking.LocalPlayer.IsUserInVR()) return Vector3.zero;
-            var root = slot.GetStationRoot();
-            if (root == null) return Vector3.zero;
-            var drift = root.InverseTransformPoint(Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position) - _seatHead;
-            drift.y = 0f;
-            return drift.magnitude < playspaceOffsetMin ? Vector3.zero : drift;
-        }
-
-        /// <summary>座り直したところで、座り直す前に動いていた分だけ自分の枠をずらす（ずらした分は「踊りながら動く」と同じく全員に同期され、止めると戻る）</summary>
-        void ApplySeatOffset()
-        {
-            if (_pendingSeatOffset == Vector3.zero) return;
-            var offset = _pendingSeatOffset;
-            _pendingSeatOffset = Vector3.zero;
+            if (!_seatCorrecting || _localStation == null) return;
+            if (++_seatChecks >= 5) _seatCorrecting = false;
+            var jump = _preSeatHead - Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+            jump.y = 0f;
+            // 座った直後の一瞬だけ違う値が出ることがあるので、前に測ったのと同じだけ（3cm 以内）飛んでいたときだけ戻す
+            bool steady = (jump - _lastSeatJump).magnitude < 0.03f;
+            _lastSeatJump = jump;
+            if (jump.magnitude < playspaceOffsetMin || !steady) return;
+            _lastSeatJump = Vector3.zero;
             foreach (var slot in slots)
             {
                 if (slot == null || !slot.IsLocalDancer()) continue;
-                Debug.Log("[MmdWorld] 座り直す前に動いていた分 " + offset.ToString("F2") + " だけ枠をずらす");
-                // ステーションの根元は親の中で回さないので、根元の向きのずれはそのまま親の中のずれになる
-                slot.SetLocalDrive(slot.GetDrive() + offset);
+                var root = slot.GetStationRoot();
+                if (root == null) return;
+                var local = root.parent != null ? root.parent.InverseTransformDirection(jump) : jump;
+                local.y = 0f;
+                Debug.Log("[MmdWorld] 座り直して視点が " + jump.magnitude.ToString("F2") + "m 飛んだので、枠を " + local.ToString("F2") + " ずらして戻す");
+                slot.SetLocalDrive(slot.GetDrive() + local);
+                // 同じフレームのうちに置き直す（次の Update を待つと、1フレーム飛んで見える）
+                root.localPosition = root.localPosition + local;
                 return;
             }
-        }
-
-        /// <summary>座ってしばらくしたら（VRChat が視点を合わせ終わったら）、視点の位置を覚える。座り直すとき、ここから動いた分だけ枠をずらす</summary>
-        public void _MeasureSeatHead()
-        {
-            if (_localStation == null) return;
-            var root = GetLocalStationRoot();
-            if (root == null) return;
-            _seatHead = root.InverseTransformPoint(Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position);
-            _seatHeadKnown = true;
         }
 
         /// <summary>DanceStation から: ほかの人がステーションに入ったのが届いた。区切りの頭から何秒遅れて届き、どの版の Controller で踊り始めたかをログに出す（遅れを取り戻せているかの確かめ）。</summary>
@@ -1521,8 +1598,12 @@ namespace MmdWorld
                 RestoreAutoTestAvatar();
             }
             foreach (var dancer in previewDancers)
-                if (dancer != null) dancer.Play("Idle", 0, 0f);
-            PlaySlotAvatars();
+                if (dancer != null)
+                {
+                    dancer.speed = 1f;
+                    dancer.Play("Idle", 0, 0f);
+                }
+            PlaySlotAvatars(false, 0f);
         }
 
         // ---- 枠で踊らせるアバター ----
@@ -1566,25 +1647,22 @@ namespace MmdWorld
                 }
                 if (avatar.gameObject.activeSelf != show) avatar.gameObject.SetActive(show);
             }
-            PlaySlotAvatars();
+            // 再生中なら次のフレームで今の時刻から踊らせる（SyncPreview）。止まっていれば Idle にする
+            _previewStarted = false;
+            if (!_playing) PlaySlotAvatars(false, 0f);
             RefreshLists();
         }
 
-        /// <summary>出ているアバターを、再生中なら今の曲の今の時刻から、止まっていれば Idle にする。</summary>
         /// <summary>
-        /// 枠に置いたワールドのアバターを、その枠が踊るパートで踊らせる。止まっているときは Idle（1曲目の最初の姿勢）で枠に立たせる。
-        /// 複数人のモーションでは、アバターをステージの中央に置く（クリップに入っている立ち位置で踊るので）。
+        /// 枠に置いたワールドのアバターを、その枠が踊るパートで、曲の時刻 t に合わせて踊らせる。dancing でなければ Idle（1曲目の最初の姿勢）で枠に立たせる。
+        /// t &lt; 0（始まる前）は最初の姿勢で止めておく。複数人のモーションでは、アバターをステージの中央に置く（クリップに入っている立ち位置で踊るので）。
+        /// 枠が「その場」なら、移動を抜いたクリップ（ステート TrackN_InPlace）で枠の位置に置く。
         /// </summary>
-        void PlaySlotAvatars()
+        void PlaySlotAvatars(bool dancing, float t)
         {
             if (SlotAvatarCount() == 0) return;
-            bool playing = false;
-            double t = 0;
-            if (_playing && _songIndex >= 0 && _songIndex < SongCount())
-            {
-                t = CurrentTime();
-                playing = t >= 0 && t <= songLengths[_songIndex];
-            }
+            bool playing = dancing && _playing && _songIndex >= 0 && _songIndex < SongCount() && t <= songLengths[_songIndex];
+            bool hold = t < 0f;
             for (int s = 0; s < slots.Length; s++)
             {
                 var slot = slots[s];
@@ -1593,18 +1671,21 @@ namespace MmdWorld
                 if (index < 0 || index >= SlotAvatarCount() || slotAvatars[index] == null) continue;
                 var avatar = slotAvatars[index];
                 if (!avatar.gameObject.activeInHierarchy) continue;
-                bool formation = playing && IsFormation(_songIndex) && stageOrigin != null;
+                bool inPlace = slot.IsInPlace();
+                bool formation = playing && !inPlace && IsFormation(_songIndex) && stageOrigin != null;
                 var anchor = formation ? stageOrigin : slot.transform.parent;
                 var offset = formation ? anchor.rotation * TrackOffset(TrackFor(_songIndex, s)) : Vector3.zero;
                 avatar.transform.SetPositionAndRotation(anchor.position + offset, anchor.rotation);
                 if (!playing)
                 {
+                    avatar.speed = 1f;
                     avatar.Play("Idle", 0, 0f);
                     continue;
                 }
                 int track = TrackFor(_songIndex, s);
                 float length = trackLengths != null && track < trackLengths.Length ? trackLengths[track] : songLengths[_songIndex];
-                avatar.Play("Track" + track, 0, length > 0f ? Mathf.Clamp01((float)(t / length)) : 0f);
+                avatar.speed = hold ? 0f : 1f;
+                avatar.Play("Track" + track + (inPlace ? "_InPlace" : ""), 0, length > 0f ? Mathf.Clamp01(Mathf.Max(0f, t) / length) : 0f);
             }
         }
 

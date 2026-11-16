@@ -77,8 +77,12 @@ public static class MmdWorldAvatarExport
         if (file.EndsWith(".unity"))
         {
             EditorSceneManager.OpenScene(file, OpenSceneMode.Single);
-            source = UnityEngine.Object.FindObjectsOfType(descriptorType, true).Cast<Component>()
-                .Select(c => c.gameObject).FirstOrDefault(g => string.IsNullOrEmpty(name) || g.name == name);
+            var avatars = UnityEngine.Object.FindObjectsOfType(descriptorType, true).Cast<Component>().Select(c => c.gameObject).ToList();
+            source = avatars.FirstOrDefault(g => string.IsNullOrEmpty(name) || g.name == name);
+            // 名前はシーンのファイルを読んで推したものなので、合わなくてもシーンにアバターが1つだけならそれを使う
+            if (source == null && avatars.Count == 1) source = avatars[0];
+            if (source == null && avatars.Count > 1)
+                throw new Exception($"{file} に {name} という名前のアバターが無い（あるのは {string.Join("、", avatars.Select(g => g.name))}）");
         }
         else
         {
@@ -88,7 +92,7 @@ public static class MmdWorldAvatarExport
                 source = source.GetComponentsInChildren(descriptorType, true).Select(c => ((Component)c).gameObject).FirstOrDefault(g => string.IsNullOrEmpty(name) || g.name == name);
         }
         if (source == null) throw new Exception($"{file} に {name} という名前のアバター（VRC Avatar Descriptor）が無い");
-        manifest.name = string.IsNullOrEmpty(name) ? source.name : name;
+        manifest.name = source.name;
         source.SetActive(true);
 
         bool generatedExisted = Directory.Exists(GeneratedDir);
@@ -115,9 +119,13 @@ public static class MmdWorldAvatarExport
 
         Directory.CreateDirectory(OutDir);
         manifest.created.Add(OutDir);
+        // 書き出すたびに別のフォルダにする。Unity は、消したファイルと同じ場所に作り直したファイルへ前と同じ GUID を付けるので、
+        // 同じ場所だと、前に取り込んだ別のアバター（同じ名前の別のシーンのもの）と GUID が重なり、ワールドに元からあるものとして写されない
+        string outDir = $"{OutDir}/{Guid.NewGuid():N}";
+        Directory.CreateDirectory(outDir);
         string safe = string.Concat(manifest.name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         // ベイクで作られたまま保存されていないもの（メッシュ・マテリアルなど）があれば、prefab と一緒に保存する
-        string container = $"{OutDir}/{safe}_assets";
+        string container = $"{outDir}/{safe}_assets";
         Directory.CreateDirectory(container);
         int n = 0;
         foreach (var obj in EditorUtility.CollectDependencies(new UnityEngine.Object[] { baked }))
@@ -127,7 +135,7 @@ public static class MmdWorldAvatarExport
             if (ext == null) continue;
             AssetDatabase.CreateAsset(obj, $"{container}/{n++}_{obj.GetType().Name}{ext}");
         }
-        manifest.prefab = $"{OutDir}/{safe}.prefab";
+        manifest.prefab = $"{outDir}/{safe}.prefab";
         PrefabUtility.SaveAsPrefabAsset(baked, manifest.prefab);
         AssetDatabase.SaveAssets();
 

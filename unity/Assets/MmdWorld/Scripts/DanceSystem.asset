@@ -43,7 +43,7 @@ MonoBehaviour:
       Data: 
     - Name: 
       Entry: 12
-      Data: 99
+      Data: 103
     - Name: 
       Entry: 7
       Data: 
@@ -1954,9 +1954,9 @@ MonoBehaviour:
       Data: 110|UnityEngine.TooltipAttribute, UnityEngine.CoreModule
     - Name: tooltip
       Entry: 1
-      Data: "VR: \u30B7\u30FC\u30AF\u3084\u30EB\u30FC\u30D7\u306E\u3064\u306A\u304E\u76EE\u3067\u5EA7\u308A\u76F4\u3059\u3068\u304D\u3001\u5EA7\u3063\u3066\u304B\u3089\u52D5\u3044\u305F\u5206\uFF08OVR
-        Advanced Settings \u306E Space Drag \u3084\u3001\u5B9F\u969B\u306B\u6B69\u3044\u305F\u5206\uFF09\u3060\u3051\u67A0\u3092\u305A\u3089\u3059\u3002VRChat
-        \u306F\u5EA7\u308B\u305F\u3073\u306B\u8996\u70B9\u3092\u30B9\u30C6\u30FC\u30B7\u30E7\u30F3\u306B\u5408\u308F\u305B\u76F4\u3059\u306E\u3067\u3001\u305A\u3089\u3055\u306A\u3044\u3068\u5143\u306E\u5834\u6240\u306B\u623B\u3055\u308C\u308B"
+      Data: "VR: \u30B7\u30FC\u30AF\u30FB\u30EB\u30FC\u30D7\u306E\u3064\u306A\u304E\u76EE\u30FB\u300C\u305D\u306E\u5834\u300D\u306E\u5207\u308A\u66FF\u3048\u3067\u5EA7\u308A\u76F4\u3057\u305F\u3068\u304D\u3001VRChat
+        \u304C\u8996\u70B9\u3092\u30B9\u30C6\u30FC\u30B7\u30E7\u30F3\u306B\u5408\u308F\u305B\u76F4\u3057\u3066\u98DB\u3070\u3057\u305F\u5206\u3060\u3051\u67A0\u3092\u305A\u3089\u3057\u3001\u8996\u70B9\u3092\u5EA7\u308A\u76F4\u3059\u524D\u306E\u5834\u6240\u306B\u623B\u3059\uFF08\u6B69\u3044\u305F\u5206\u3084
+        OVR Advanced Settings \u306E Space Drag \u3067\u52D5\u3044\u305F\u5206\u304C\u6D88\u3048\u306A\u3044\u3088\u3046\u306B\uFF09"
     - Name: 
       Entry: 8
       Data: 
@@ -2014,7 +2014,7 @@ MonoBehaviour:
       Data: 113|UnityEngine.TooltipAttribute, UnityEngine.CoreModule
     - Name: tooltip
       Entry: 1
-      Data: "\u5EA7\u308A\u76F4\u3059\u3068\u304D\u306B\u67A0\u3092\u305A\u3089\u3059\u306E\u306F\u3001\u5EA7\u3063\u3066\u304B\u3089\u982D\u304C\u3053\u308C\u4EE5\u4E0A\uFF08\u30E1\u30FC\u30C8\u30EB\uFF09\u52D5\u3044\u3066\u3044\u305F\u3068\u304D\u3060\u3051\uFF08\u982D\u306E\u63FA\u308C\u3067\u5C11\u3057\u305A\u3064\u305A\u308C\u3066\u3044\u304B\u306A\u3044\u3088\u3046\u306B\uFF09"
+      Data: "\u5EA7\u308A\u76F4\u3057\u305F\u3042\u3068\u306B\u8996\u70B9\u304C\u3053\u308C\u4EE5\u4E0A\uFF08\u30E1\u30FC\u30C8\u30EB\u3001\u6C34\u5E73\uFF09\u98DB\u3093\u3067\u3044\u305F\u3068\u304D\u3060\u3051\u623B\u3059"
     - Name: 
       Entry: 8
       Data: 
@@ -4409,13 +4409,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _seatHead
+      Data: _preSeatHead
     - Name: $v
       Entry: 7
       Data: 235|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _seatHead
+      Data: _preSeatHead
     - Name: <UserType>k__BackingField
       Entry: 7
       Data: 236|System.RuntimeType, mscorlib
@@ -4464,13 +4464,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _seatHeadKnown
+      Data: _seatCorrecting
     - Name: $v
       Entry: 7
       Data: 238|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _seatHeadKnown
+      Data: _seatCorrecting
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 98
@@ -4513,19 +4513,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _pendingSeatOffset
+      Data: _seatChecks
     - Name: $v
       Entry: 7
       Data: 240|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: _pendingSeatOffset
+      Data: _seatChecks
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 236
+      Data: 59
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 236
+      Data: 59
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5511,10 +5511,215 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: _padsHidden
+      Data: _previewPlayedAt
     - Name: $v
       Entry: 7
       Data: 283|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: _previewPlayedAt
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 55
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 55
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 284|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: _previewPlayedT
+    - Name: $v
+      Entry: 7
+      Data: 285|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: _previewPlayedT
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 55
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 55
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 286|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: _previewHolding
+    - Name: $v
+      Entry: 7
+      Data: 287|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: _previewHolding
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 98
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 98
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 288|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: animResyncThreshold
+    - Name: $v
+      Entry: 7
+      Data: 289|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: animResyncThreshold
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 55
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 55
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: true
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 290|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 1
+    - Name: 
+      Entry: 7
+      Data: 291|UnityEngine.TooltipAttribute, UnityEngine.CoreModule
+    - Name: tooltip
+      Entry: 1
+      Data: "\u304A\u624B\u672C\u30FB\u30EF\u30FC\u30EB\u30C9\u306E\u30A2\u30D0\u30BF\u30FC\u306E\u8E0A\u308A\u304C\u3001\u66F2\u306E\u6642\u523B\u304B\u3089\u3053\u306E\u79D2\u6570\u4EE5\u4E0A\u305A\u308C\u305F\u3089\u5408\u308F\u305B\u76F4\u3059"
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: _padsHidden
+    - Name: $v
+      Entry: 7
+      Data: 292|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
       Data: _padsHidden
@@ -5538,7 +5743,7 @@ MonoBehaviour:
       Data: false
     - Name: _fieldAttributes
       Entry: 7
-      Data: 284|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+      Data: 293|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
         mscorlib
     - Name: 
       Entry: 12

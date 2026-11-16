@@ -152,7 +152,7 @@ namespace MmdWorld.EditorTools
             }
             Debug.Log($"[MmdWorld] ステーション用の Controller {segmentControllers.Count} 個 × 2（移動あり・その場）× 遅れを取り戻す版 {CatchUpVariants}（区切り: {string.Join(" / ", segments.Select(g => g.Count + " 個"))}、" +
                       $"パート: {string.Join(" / ", songPartCount.Select(n => n + " 人"))}）");
-            var previewController = BuildPreviewController(fullClips);
+            var previewController = BuildPreviewController(fullClips, inPlaceClips);
             var mannequinMaterial = LoadOrCreateMaterial(GeneratedDir + "/Mannequin.mat", new Color(0.85f, 0.85f, 0.9f));
             var mannequin = MannequinBuilder.BuildPrefab(GeneratedDir + "/Mannequin.prefab", GeneratedDir + "/MannequinAvatar.asset", mannequinMaterial);
 
@@ -282,20 +282,15 @@ namespace MmdWorld.EditorTools
             string path = $"{StationDir}/Track{track}_Seg{segment}{suffix}.controller";
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             var sm = controller.layers[0].stateMachine;
-            var dance = sm.AddState("Dance");
-            // 移動ありのクリップ（ふだん）か、移動を抜いたクリップ（「その場」の枠）
-            dance.motion = clip;
-            // 区切りの時刻から始める（座った瞬間にこのステートが始まる）
+            // 移動ありのクリップ（ふだん）か、移動を抜いたクリップ（「その場」の枠）を、区切りの時刻から始める（座った瞬間に Start から Dance へ移り、遷移の offset で頭出しする）
             // （遅れを取り戻す版は曲の終わりを越えないようにする。越えるとループで曲の頭に戻る）
-            dance.cycleOffset = clip.length > 0f ? Mathf.Min(startTime, clip.length - 0.05f) / clip.length : 0f;
-            dance.writeDefaultValues = false;
+            var dance = MmdWorld.Vmd.SegmentStates.Build(sm, clip, clip.length > 0f ? Mathf.Min(startTime, clip.length - 0.05f) / clip.length : 0f);
             // クリップには足の IK の目標（LeftFootT など）を焼いてあるので、体格の違うアバターでも足が MMD の位置に着く
             dance.iKOnFeet = true;
             // VR の視点はアバターの頭に付くので、頭も踊りに合わせると、振り付けの頭の動きで視点が揺れる。切り替えで頭だけトラッキングのままにできる
             AddTrackingControl(dance, "Animation", _headFollowsDance ? null : "trackingHead");
             // アバターの FX レイヤーが表情を上書きする作りでも表情が動くように、座っている間は FX の重みを 0 にする（設定で切れる）
             if (_faceOverFx) AddFxWeight(dance, 0f);
-            sm.defaultState = dance;
             return controller;
         }
 
@@ -413,7 +408,8 @@ namespace MmdWorld.EditorTools
             return false;
         }
 
-        static AnimatorController BuildPreviewController(List<AnimationClip> clips)
+        /// <summary>お手本とワールドのアバターの Controller。ステートは Idle と TrackN（移動あり）・TrackN_InPlace（移動を抜いたもの。「その場」の枠のワールドのアバター）。</summary>
+        static AnimatorController BuildPreviewController(List<AnimationClip> clips, List<AnimationClip> inPlaceClips)
         {
             string path = GeneratedDir + "/Preview.controller";
             AssetDatabase.DeleteAsset(path);
@@ -432,6 +428,10 @@ namespace MmdWorld.EditorTools
                 var state = sm.AddState("Track" + i);
                 state.motion = clips[i];
                 state.iKOnFeet = true;
+                if (i >= inPlaceClips.Count) continue;
+                var inPlace = sm.AddState("Track" + i + "_InPlace");
+                inPlace.motion = inPlaceClips[i];
+                inPlace.iKOnFeet = true;
             }
             return controller;
         }
@@ -473,6 +473,7 @@ namespace MmdWorld.EditorTools
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                KeepVisibleWhileMoving(go);
                 animators.Add(animator);
             }
             return animators;
@@ -502,11 +503,29 @@ namespace MmdWorld.EditorTools
                 var animator = go.GetComponent<Animator>();
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                // 見えていないときも動かし続ける（止めると、見えていなかった人の手元だけ踊りが遅れ、人によって違って見える）
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                KeepVisibleWhileMoving(go);
                 go.SetActive(false);
                 result.Add(animator);
             }
             return result;
+        }
+
+        /// <summary>
+        /// 踊りで体が置き場所から離れても、メッシュが消えないようにする。SkinnedMeshRenderer の見える範囲（bounds）は Root Bone からの決まった箱で、
+        /// Root Bone が踊りで動かない骨（Armature など）だと、体が箱の外へ出たときに、髪などのメッシュが画面の外と見なされて消える。
+        /// 毎フレーム骨から測り直す（updateWhenOffscreen）。踊らせるアバターの数は少ないので、負荷は小さい。
+        /// </summary>
+        public static int KeepVisibleWhileMoving(GameObject root)
+        {
+            int n = 0;
+            foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                renderer.updateWhenOffscreen = true;
+                n++;
+            }
+            return n;
         }
 
         /// <summary>アバター専用の部品（型の名前空間で見分ける）と、中身の無いスクリプトを外す。外した数を返す。</summary>

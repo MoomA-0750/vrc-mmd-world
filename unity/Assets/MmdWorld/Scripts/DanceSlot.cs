@@ -155,9 +155,21 @@ namespace MmdWorld
             if (index >= 0 && system.IsSlotAvatarUsed(index, this)) return;
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
             _avatarIndex = index;
+            // 置いた人の「その場」の選択で踊らせる（あとから「その場」を押すと、操作できる人なら切り替わる）
+            _inPlace = index >= 0 && system.PrefersInPlace();
             RequestSerialization();
             Refresh();
             system.RefreshSlotAvatars();
+        }
+
+        /// <summary>ワールドのアバターの枠なら、「その場」を入れる・切る（全員に同期される）。</summary>
+        public void SetAvatarInPlace(bool inPlace)
+        {
+            if (_avatarIndex < 0 || IsTaken() || _inPlace == inPlace) return;
+            if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
+            _inPlace = inPlace;
+            RequestSerialization();
+            if (system != null) system.RefreshSlotAvatars();
         }
 
         /// <summary>パネル・タブレットの枠の列に出す、この枠の今の状態（人の名前・ワールドのアバターの名前・空き）。</summary>

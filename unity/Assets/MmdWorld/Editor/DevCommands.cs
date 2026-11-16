@@ -5,6 +5,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Playables;
 using VRC.SDK3.Editor;
 
 namespace MmdWorld.EditorTools
@@ -79,6 +80,9 @@ namespace MmdWorld.EditorTools
                         break;
                     case "PlayCheckDance":
                         PlayModeCheck.Begin(true);
+                        break;
+                    case "PlayCheckAvatar":
+                        PlayModeCheck.BeginAvatarCheck();
                         break;
                     case "BuildAndTest":
                         BuildAndTest(false);
@@ -194,6 +198,128 @@ namespace MmdWorld.EditorTools
             {
                 Debug.LogException(e);
             }
+        }
+
+        /// <summary>
+        /// batchmode でアバターを取り込む（画面付きの Unity を開かずに確かめる用）。
+        /// -executeMethod MmdWorld.EditorTools.DevCommands.ImportAvatarBatch -mmdProject &lt;アバターのプロジェクト&gt; -mmdIndex &lt;FindAvatars の番号&gt; [-mmdRole slot]
+        /// 結果は Temp/MmdAvatarImport.txt とログに出す。
+        /// </summary>
+        public static void ImportAvatarBatch()
+        {
+            string Arg(string name)
+            {
+                var args = Environment.GetCommandLineArgs();
+                int i = Array.IndexOf(args, name);
+                return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+            }
+            string project = Arg("-mmdProject");
+            var found = AvatarImporter.FindAvatars(project);
+            var candidate = found[int.Parse(Arg("-mmdIndex"))];
+            var role = Arg("-mmdRole") == "slot" ? AvatarImporter.Role.SlotAvatar : AvatarImporter.Role.Preview;
+            var job = AvatarImporter.Start(project, candidate, role);
+            job.process.WaitForExit();
+            var result = AvatarImporter.Poll(job);
+            string text = result.error != null ? "失敗: " + result.error
+                : $"成功: {AssetDatabase.GetAssetPath(result.prefab)}\n写した {result.copied}・元からある {result.skipped}\n{string.Join("\n", result.messages)}";
+            Directory.CreateDirectory("Temp");
+            File.WriteAllText("Temp/MmdAvatarImport.txt", text);
+            Debug.Log("[MmdWorld] 取り込み: " + text);
+            EditorApplication.Exit(result.error != null ? 1 : 0);
+        }
+
+        /// <summary>
+        /// batchmode で、設定の「枠で踊らせるアバター」に各曲のモーション（移動あり）を当て、曲の最初から最後まで 0.25 秒ごとに姿勢を作って、
+        /// 各メッシュの実際の頂点の範囲が「決まった箱」（updateWhenOffscreen を切ったときの見える範囲）からどれだけはみ出すかを測る。
+        /// はみ出すメッシュは、直す前（updateWhenOffscreen なし）なら、そのはみ出した側から見たときに消えることがあった。
+        /// 結果は Temp/MmdAvatarBounds.txt とログ。
+        /// </summary>
+        public static void AvatarBoundsBatch()
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            var settings = MmdWorldSettings.LoadOrCreate();
+            var songs = MmdWorldLibrary.Songs();
+            foreach (var prefab in settings.slotAvatars.Where(p => p != null).Distinct())
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                var animator = go.GetComponent<Animator>();
+                animator.applyRootMotion = false;
+                animator.enabled = true;
+                animator.runtimeAnimatorController = null;
+                animator.Rebind();
+                var renderers = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMesh != null && r.gameObject.activeInHierarchy && r.enabled).ToList();
+                lines.Add($"== {prefab.name}: メッシュ {renderers.Count} 個（Root Bone: {string.Join("、", renderers.Select(r => r.name + "→" + (r.rootBone != null ? r.rootBone.name : "なし")))}）");
+                foreach (var r in renderers)
+                    lines.Add($"  {r.name}: マテリアル {string.Join("、", r.sharedMaterials.Where(mt => mt != null).Select(mt => mt.name))}、髪の骨 {r.bones.Count(b => b != null && b.name.IndexOf("hair", StringComparison.OrdinalIgnoreCase) >= 0)} 本 / 骨 {r.bones.Length} 本");
+                foreach (var song in songs)
+                {
+                    if (song.motion == null) continue;
+                    var worst = renderers.ToDictionary(r => r, r => float.MaxValue);
+                    var worstAt = renderers.ToDictionary(r => r, r => 0f);
+                    float hipsMax = 0f;
+                    var graph = UnityEngine.Playables.PlayableGraph.Create("bounds");
+                    graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                    var output = UnityEngine.Animations.AnimationPlayableOutput.Create(graph, "out", animator);
+                    var playable = UnityEngine.Animations.AnimationClipPlayable.Create(graph, song.motion);
+                    playable.SetApplyFootIK(true);
+                    output.SetSourcePlayable(playable);
+                    graph.Play();
+                    playable.SetTime(0f);
+                    graph.Evaluate(0f);
+                    var baked = new Mesh();
+                    var hipsRest = animator.GetBoneTransform(HumanBodyBones.Hips).position;
+                    // PlayableGraph で姿勢が変わらなければ、エディタのアニメーション見本の機能で姿勢を作る
+                    playable.SetTime(10f);
+                    graph.Evaluate(0f);
+                    bool useGraph = Vector3.Distance(hipsRest, animator.GetBoneTransform(HumanBodyBones.Hips).position) > 0.001f
+                                    || Quaternion.Angle(Quaternion.identity, animator.GetBoneTransform(HumanBodyBones.Hips).localRotation) > 0.5f;
+                    if (!useGraph) AnimationMode.StartAnimationMode();
+                    lines.Add($"  （姿勢の作り方: {(useGraph ? "PlayableGraph" : "AnimationMode")}）");
+                    for (float t = 0f; t <= song.motion.length; t += 0.25f)
+                    {
+                        if (useGraph)
+                        {
+                            playable.SetTime(t);
+                            graph.Evaluate(0f);
+                        }
+                        else
+                        {
+                            AnimationMode.BeginSampling();
+                            AnimationMode.SampleAnimationClip(go, song.motion, t);
+                            AnimationMode.EndSampling();
+                        }
+                        hipsMax = Mathf.Max(hipsMax, Vector3.Distance(hipsRest, animator.GetBoneTransform(HumanBodyBones.Hips).position));
+                        foreach (var r in renderers)
+                        {
+                            r.BakeMesh(baked, true);
+                            var verts = baked.vertices;
+                            if (verts.Length == 0) continue;
+                            var m = r.transform.localToWorldMatrix;
+                            var actual = new Bounds(m.MultiplyPoint3x4(verts[0]), Vector3.zero);
+                            foreach (var v in verts) actual.Encapsulate(m.MultiplyPoint3x4(v));
+                            var root = r.rootBone != null ? r.rootBone : r.transform;
+                            var lb = r.localBounds;
+                            var box = new Bounds(root.TransformPoint(lb.center), Vector3.zero);
+                            for (int c = 0; c < 8; c++)
+                                box.Encapsulate(root.TransformPoint(lb.center + Vector3.Scale(lb.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1))));
+                            float margin = Mathf.Min(Mathf.Min(Mathf.Min(actual.min.x - box.min.x, box.max.x - actual.max.x), Mathf.Min(actual.min.y - box.min.y, box.max.y - actual.max.y)),
+                                Mathf.Min(actual.min.z - box.min.z, box.max.z - actual.max.z));
+                            if (margin < worst[r]) { worst[r] = margin; worstAt[r] = t; }
+                        }
+                    }
+                    UnityEngine.Object.DestroyImmediate(baked);
+                    graph.Destroy();
+                    if (!useGraph) AnimationMode.StopAnimationMode();
+                    lines.Add($"  曲 {song.DisplayTitle}（{song.motion.length:F0} 秒、腰が元の位置から最大 {hipsMax:F2}m 動く）: " +
+                              string.Join("、", renderers.OrderBy(r => worst[r]).Select(r => $"{r.name} {worst[r]:F2}m（{worstAt[r]:F1} 秒）")));
+                }
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+            lines.Add("（数値は、決まった箱の内側に実際の頂点がどれだけ収まっているかの最小。負ならその分はみ出し、直す前は消えることがあった）");
+            Directory.CreateDirectory("Temp");
+            File.WriteAllLines("Temp/MmdAvatarBounds.txt", lines);
+            foreach (var l in lines) Debug.Log("[MmdWorld] 見える範囲: " + l);
+            if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
         [MenuItem("MMD World/VRChat で試す（Build & Test）")]

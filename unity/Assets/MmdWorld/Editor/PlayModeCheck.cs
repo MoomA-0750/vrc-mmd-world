@@ -19,6 +19,7 @@ namespace MmdWorld.EditorTools
     {
         const string PendingKey = "MmdWorld.PlayModeCheck.Pending";
         const string DanceKey = "MmdWorld.PlayModeCheck.Dance";
+        const string AvatarKey = "MmdWorld.PlayModeCheck.Avatar";
         static double _startedAt;
         static double _avatarsAt;
         static Animator _localAvatar;
@@ -30,6 +31,7 @@ namespace MmdWorld.EditorTools
         /// <summary>客席側から舞台を撮った画像の置き場所（プロジェクトの Temp の下）。</summary>
         public const string ShotDir = "Temp/MmdPlayCheck";
         static int _step;
+        static bool _avatarCheck;
 
         static PlayModeCheck()
         {
@@ -50,6 +52,17 @@ namespace MmdWorld.EditorTools
 
         [MenuItem("MMD World/確認: お手本だけ再生")]
         static void MenuPreview() => Begin(false);
+
+        /// <summary>
+        /// ワールドのアバター（1体目）を枠4に置いて踊らせ、髪などのメッシュが消えないかを確かめる（Temp/MmdPlayCheck/avatar*.png とログ）。
+        /// 1秒ごとに、各メッシュの実際の頂点の範囲が、決まった箱（updateWhenOffscreen を切ったときの見える範囲）からはみ出していないかを測り、
+        /// 同じ瞬間を、切った場合と入れた場合で撮り比べる。
+        /// </summary>
+        public static void BeginAvatarCheck()
+        {
+            SessionState.SetBool(AvatarKey, true);
+            Begin(false);
+        }
 
         public static void Begin(bool dance)
         {
@@ -76,6 +89,8 @@ namespace MmdWorld.EditorTools
         {
             if (change != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(PendingKey, false)) return;
             SessionState.SetBool(PendingKey, false);
+            _avatarCheck = SessionState.GetBool(AvatarKey, false);
+            SessionState.SetBool(AvatarKey, false);
             _startedAt = EditorApplication.timeSinceStartup;
             _step = 0;
             _shot = 0;
@@ -107,6 +122,16 @@ namespace MmdWorld.EditorTools
                     Send(slots[0], "_interact");
                     Log("枠1を押した");
                 }
+                if (_avatarCheck && system.slotAvatars.Length > 0 && slots.Length >= 4)
+                {
+                    // 左の一覧の1行目（ワールドのアバターの1体目）を選んで、枠4を押す
+                    var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(system);
+                    udon.SetProgramVariable("pressedArgument", 0);
+                    udon.SendCustomEvent("ModelRowButton");
+                    udon.SetProgramVariable("pressedArgument", 3);
+                    udon.SendCustomEvent("SlotButton");
+                    Log("枠4 に " + system.slotAvatarNames[0] + " を置いた");
+                }
             }
             else if (_step == 1 && t > 4)
             {
@@ -122,7 +147,9 @@ namespace MmdWorld.EditorTools
                 SpawnLocalAvatars(slots);
                 _shotsFrom = EditorApplication.timeSinceStartup;
             }
-            if (_shotsFrom > 0 && _shot < ShotCount && EditorApplication.timeSinceStartup >= _shotsFrom + _shot * ShotInterval)
+            int shotCount = _avatarCheck ? 46 : ShotCount;
+            double interval = _avatarCheck ? 2.0 : ShotInterval;
+            if (_shotsFrom > 0 && _shot < shotCount && EditorApplication.timeSinceStartup >= _shotsFrom + _shot * interval)
                 SaveShot(_shot++);
             else if (_step >= 2 && _step < 12 && t > 4 + (_step - 1) * 2)
             {
@@ -136,7 +163,7 @@ namespace MmdWorld.EditorTools
                     $" / 自分の位置 {player.GetPosition()}" +
                     $" / お手本の腰 {(hips != null ? hips.position.ToString("F2") : "-")} 右手 {(hand != null ? hand.position.ToString("F2") : "-")}");
             }
-            else if (_step == 12 && _shot >= ShotCount)
+            else if (_step == 12 && _shot >= shotCount)
             {
                 _step = 13;
                 Log("確認を終えた");
@@ -178,6 +205,11 @@ namespace MmdWorld.EditorTools
         static void SaveShot(int index)
         {
             System.IO.Directory.CreateDirectory(ShotDir);
+            if (_avatarCheck)
+            {
+                CheckAvatarBounds(index);
+                return;
+            }
             Render($"{ShotDir}/shot{index:00}.png", new Vector3(1.4f, 1.3f, 1.0f), new Vector3(1.4f, 0.8f, 4.5f), 55f);
             // 舞台から客席を見る（踊る人から見た景色）
             if (index == 0) Render($"{ShotDir}/from_stage.png", new Vector3(0f, 1.5f, 4.5f), new Vector3(0f, 1.3f, 0f), 60f);
@@ -204,6 +236,58 @@ namespace MmdWorld.EditorTools
         }
 
         const string WorldBuilderFacePath = "Body";
+
+        /// <summary>ワールドのアバターの各メッシュが、決まった箱からはみ出していないかをログに出し、切った場合と入れた場合を撮り比べる。</summary>
+        static void CheckAvatarBounds(int index)
+        {
+            var system = Object.FindObjectsOfType<DanceSystem>(true).FirstOrDefault();
+            var avatar = system != null && system.slotAvatars.Length > 0 ? system.slotAvatars[0] : null;
+            if (avatar == null || !avatar.gameObject.activeInHierarchy)
+            {
+                Log("ワールドのアバターが出ていない");
+                return;
+            }
+            var renderers = avatar.GetComponentsInChildren<SkinnedMeshRenderer>(false).Where(r => r.enabled && r.sharedMesh != null).ToList();
+            var outside = new System.Collections.Generic.List<string>();
+            var margins = new System.Collections.Generic.List<string>();
+            var baked = new Mesh();
+            foreach (var r in renderers)
+            {
+                // 実際の頂点の範囲（ワールド）
+                r.BakeMesh(baked, true);
+                var verts = baked.vertices;
+                if (verts.Length == 0) continue;
+                var m = r.transform.localToWorldMatrix;
+                var actual = new Bounds(m.MultiplyPoint3x4(verts[0]), Vector3.zero);
+                foreach (var v in verts) actual.Encapsulate(m.MultiplyPoint3x4(v));
+                // 決まった箱（Root Bone（無ければ自分）から見た localBounds）をワールドへ
+                var root = r.rootBone != null ? r.rootBone : r.transform;
+                var lb = r.localBounds;
+                var box = new Bounds(root.TransformPoint(lb.center), Vector3.zero);
+                for (int c = 0; c < 8; c++)
+                    box.Encapsulate(root.TransformPoint(lb.center + Vector3.Scale(lb.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1))));
+                float over = Mathf.Max(0f, Mathf.Max(Mathf.Max(box.min.x - actual.min.x, actual.max.x - box.max.x),
+                    Mathf.Max(Mathf.Max(box.min.y - actual.min.y, actual.max.y - box.max.y), Mathf.Max(box.min.z - actual.min.z, actual.max.z - box.max.z))));
+                if (over > 0.05f) outside.Add($"{r.name}（{over:F2}m はみ出す、Root Bone {root.name}）");
+                // 余裕: 実際の範囲が箱の内側にどれだけ収まっているか（負ならはみ出している）
+                float margin = Mathf.Min(Mathf.Min(Mathf.Min(actual.min.x - box.min.x, box.max.x - actual.max.x), Mathf.Min(actual.min.y - box.min.y, box.max.y - actual.max.y)),
+                    Mathf.Min(actual.min.z - box.min.z, box.max.z - actual.max.z));
+                margins.Add($"{r.name}[{root.name}] {margin:F2}");
+            }
+            Object.DestroyImmediate(baked);
+            var hips = avatar.GetBoneTransform(HumanBodyBones.Hips);
+            var head = avatar.GetBoneTransform(HumanBodyBones.Head);
+            Log($"ワールドのアバター {index:00}: メッシュ {renderers.Count} 個、updateWhenOffscreen {renderers.Count(r => r.updateWhenOffscreen)} 個、" +
+                $"腰 {hips.position:F2}、決まった箱からはみ出すもの {outside.Count} 個" + (outside.Count > 0 ? ": " + string.Join("、", outside.Take(8)) : "") +
+                " / 余裕(m): " + string.Join("、", margins));
+            // 頭を、少し離れて斜め前から（頭が画面の端に来るように）撮る。入れた場合と、切った場合（直す前）
+            var target = head.position + new Vector3(0f, 0.05f, 0f);
+            var from = target + avatar.transform.forward * 1.3f + avatar.transform.right * 0.5f + Vector3.up * 0.1f;
+            Render($"{ShotDir}/avatar{index:00}_on.png", from, target + avatar.transform.right * 0.25f, 40f);
+            foreach (var r in renderers) r.updateWhenOffscreen = false;
+            Render($"{ShotDir}/avatar{index:00}_off.png", from, target + avatar.transform.right * 0.25f, 40f);
+            foreach (var r in renderers) r.updateWhenOffscreen = true;
+        }
 
         static void Render(string path, Vector3 from, Vector3 to, float fov)
         {

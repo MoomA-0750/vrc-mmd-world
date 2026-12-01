@@ -154,8 +154,18 @@ namespace MmdWorld.EditorTools
             }
             // ステーションでは、振り付けの移動もクリップのまま踊る（ステーションは動かさない）。VR の視点はステーションに付いているので、体と頭が動いても視点は動かない。
             // 「その場」の枠には、移動を抜いたクリップを使う
-            var fullClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], c, $"Track{t}")).ToList();
-            var inPlaceClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], MmdWorldLibrary.InPlaceClip(c), $"Track{t}_InPlace")).ToList();
+            List<AnimationClip> fullClips, inPlaceClips;
+            // 表情を重ねたクリップ・区切りの Controller を作る・消すあいだは、アセットの取り込みを止めて最後にまとめて行う（1つずつ取り込むと遅い）
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                fullClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], c, $"Track{t}")).ToList();
+                inPlaceClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], MmdWorldLibrary.InPlaceClip(c), $"Track{t}_InPlace")).ToList();
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
             BuildLaps.Lap("表情を重ねたクリップ");
 
             // ステーション用の Controller は、曲 × 区切りの数だけ作る。材料（クリップ・開始の時刻・設定）が前の組み立てと同じものは作り直さずに使い回し、要らなくなったものは最後に消す
@@ -170,20 +180,28 @@ namespace MmdWorld.EditorTools
             // 遅れを取り戻す版: 区切りの時刻から CatchUpStep 秒ずつ先から始まる Controller（座った合図が遅れて届いても、届いた時刻に合う版で踊り始める）
             var lagControllers = new List<RuntimeAnimatorController>();
             var lagInPlaceControllers = new List<RuntimeAnimatorController>();
-            for (int t = 0; t < trackClips.Count; t++)
+            AssetDatabase.StartAssetEditing();
+            try
             {
-                trackSegmentStart.Add(segmentControllers.Count);
-                var times = segments[trackSong[t]];
-                for (int k = 0; k < times.Count; k++)
+                for (int t = 0; t < trackClips.Count; t++)
                 {
-                    segmentControllers.Add(BuildStationController(fullClips[t], t, k, times[k], ""));
-                    inPlaceControllers.Add(BuildStationController(inPlaceClips[t], t, k, times[k], "_InPlace"));
-                    for (int v = 1; v < CatchUpVariants; v++)
+                    trackSegmentStart.Add(segmentControllers.Count);
+                    var times = segments[trackSong[t]];
+                    for (int k = 0; k < times.Count; k++)
                     {
-                        lagControllers.Add(BuildStationController(fullClips[t], t, k, times[k] + v * CatchUpStep, $"_Lag{v}"));
-                        lagInPlaceControllers.Add(BuildStationController(inPlaceClips[t], t, k, times[k] + v * CatchUpStep, $"_InPlace_Lag{v}"));
+                        segmentControllers.Add(BuildStationController(fullClips[t], t, k, times[k], ""));
+                        inPlaceControllers.Add(BuildStationController(inPlaceClips[t], t, k, times[k], "_InPlace"));
+                        for (int v = 1; v < CatchUpVariants; v++)
+                        {
+                            lagControllers.Add(BuildStationController(fullClips[t], t, k, times[k] + v * CatchUpStep, $"_Lag{v}"));
+                            lagInPlaceControllers.Add(BuildStationController(inPlaceClips[t], t, k, times[k] + v * CatchUpStep, $"_InPlace_Lag{v}"));
+                        }
                     }
                 }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
             }
             Debug.Log($"[MmdWorld] ステーション用の Controller {segmentControllers.Count} 個 × 2（移動あり・その場）× 遅れを取り戻す版 {CatchUpVariants}（区切り: {string.Join(" / ", segments.Select(g => g.Count + " 個"))}、" +
                       $"パート: {string.Join(" / ", songPartCount.Select(n => n + " 人"))}）");
@@ -503,9 +521,9 @@ namespace MmdWorld.EditorTools
             if (Reuse.TryGet(path, Reuse.ClipKey(body) + "|" + Reuse.ClipKey(song.face), out AnimationClip reused)) return reused;
             var merged = Object.Instantiate(body);
             merged.name = body.name + "（表情つき）";
-            foreach (var binding in AnimationUtility.GetCurveBindings(song.face))
-                if (binding.type == typeof(SkinnedMeshRenderer))
-                    AnimationUtility.SetEditorCurve(merged, binding, AnimationUtility.GetEditorCurve(song.face, binding));
+            // カーブは1本ずつ入れると、そのたびにクリップを作り直して遅いので、まとめて入れる
+            var bindings = AnimationUtility.GetCurveBindings(song.face).Where(b => b.type == typeof(SkinnedMeshRenderer)).ToArray();
+            AnimationUtility.SetEditorCurves(merged, bindings, bindings.Select(b => AnimationUtility.GetEditorCurve(song.face, b)).ToArray());
             AssetDatabase.CreateAsset(merged, path);
             return merged;
         }

@@ -49,6 +49,9 @@ namespace MmdWorld.EditorTools
                 MeasureVmdImport();
                 Report($"組み立て {Time(WorldBuilder.Build) / 1000:F2}s（内訳は直前の「組み立て 計」の行）");
                 Report($"組み立て2回目 {Time(WorldBuilder.Build) / 1000:F2}s");
+                // 材料の印を消して、区切りの Controller・表情を重ねたクリップを全部作り直すとき（土台を上げた最初の組み立て・曲を全部入れ替えたとき）
+                File.Delete("Assets/MmdWorld/Generated/BuildKeys.txt");
+                Report($"組み立て（全部作り直す） {Time(WorldBuilder.Build) / 1000:F2}s");
                 Flush();
                 EditorApplication.Exit(0);
             }

@@ -184,6 +184,12 @@
         "com.unity.ai.navigation": "1.1.5"
       }
     },
+    "io.github.mooma-0750.mmd-world": {
+      "version": "file:io.github.mooma-0750.mmd-world",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.unity.modules.ai": {
       "version": "1.0.0",
       "depth": 0,

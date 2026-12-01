@@ -47,6 +47,7 @@ namespace MmdWorld.EditorTools
             {
                 MeasureLibrary();
                 MeasureVmdImport();
+                MeasureMerge();
                 Report($"組み立て {Time(WorldBuilder.Build) / 1000:F2}s（内訳は直前の「組み立て 計」の行）");
                 Report($"組み立て2回目 {Time(WorldBuilder.Build) / 1000:F2}s");
                 // 材料の印を消して、区切りの Controller・表情を重ねたクリップを全部作り直すとき（土台を上げた最初の組み立て・曲を全部入れ替えたとき）
@@ -88,6 +89,25 @@ namespace MmdWorld.EditorTools
                     string path = AssetDatabase.GetAssetPath(clip);
                     Report($".vmd の取り込み {path} {Time(() => AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate)) / 1000:F2}s（{new FileInfo(path).Length / 1024} KB）");
                 }
+        }
+
+        /// <summary>表情を重ねたクリップを作る各段（WorldBuilder.WithFace と同じ手順）。曲の1つ目のモーションを、体にも表情にも使う。</summary>
+        public static void MeasureMerge()
+        {
+            var body = MmdWorldLibrary.Songs().Select(s => s.motion).FirstOrDefault(c => c != null);
+            if (body == null) return;
+            var face = body;
+            AnimationClip merged = null;
+            EditorCurveBinding[] bindings = null;
+            AnimationCurve[] curves = null;
+            double tInst = Time(() => merged = UnityEngine.Object.Instantiate(body));
+            double tBind = Time(() => bindings = AnimationUtility.GetCurveBindings(face).Where(b => b.type == typeof(SkinnedMeshRenderer)).ToArray());
+            double tGet = Time(() => curves = bindings.Select(b => AnimationUtility.GetEditorCurve(face, b)).ToArray());
+            double tSet = Time(() => AnimationUtility.SetEditorCurves(merged, bindings, curves));
+            const string path = "Assets/MmdWorld/Generated/PerfMerge.anim";
+            double tCreate = Time(() => AssetDatabase.CreateAsset(merged, path));
+            AssetDatabase.DeleteAsset(path);
+            Report($"表情を重ねる: 複製 {tInst:F0}ms、表情のカーブを探す {tBind:F0}ms、読む {tGet:F0}ms（{bindings.Length} 本）、入れる {tSet:F0}ms、保存 {tCreate:F0}ms（{body.name}、全カーブ {AnimationUtility.GetCurveBindings(body).Length} 本）");
         }
 
         /// <summary>開いているエディタで、マネージャーのウィンドウを描く重さを測る。</summary>

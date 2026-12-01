@@ -61,9 +61,19 @@ namespace MmdWorld.EditorTools
 
         void OnDisable() => Stop();
 
+        // 曲の一覧（Project を探して読むので重い）。OnGUI はマウスを動かすだけでも、再生中は毎フレームも呼ばれるので、Project が変わったときとウィンドウに戻ったときだけ読み直す
+        List<DanceSong> _songs;
+        // 踊らせるモデルを指定していないときに使う、シーンのお手本（シーンを探すので、再生中に毎フレームは探さない）
+        GameObject _sceneDancer;
+
+        void OnProjectChange() { _songs = null; Repaint(); }
+        void OnFocus() { _songs = null; _sceneDancer = null; }
+        void OnHierarchyChange() => _sceneDancer = null;
+
         void OnGUI()
         {
-            var songs = MmdWorldLibrary.Songs();
+            if (_songs == null || _songs.Any(s => s == null)) _songs = MmdWorldLibrary.Songs();
+            var songs = _songs;
             if (songs.Count == 0)
             {
                 EditorGUILayout.HelpBox("曲がありません。マネージャーで曲を足してください", MessageType.Info);
@@ -242,10 +252,12 @@ namespace MmdWorld.EditorTools
         GameObject Model()
         {
             if (_model != null) return _model;
+            if (_sceneDancer != null) return _sceneDancer;
             // 組み立てたシーンのお手本（DanceSystem.previewDancers）を使う
             var system = FindObjectsOfType<DanceSystem>(true).FirstOrDefault();
             var dancer = system != null && system.previewDancers != null ? system.previewDancers.FirstOrDefault(a => a != null) : null;
-            return dancer != null ? dancer.gameObject : null;
+            _sceneDancer = dancer != null ? dancer.gameObject : null;
+            return _sceneDancer;
         }
 
         void SampleModel(float t)

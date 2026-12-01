@@ -130,8 +130,10 @@ namespace MmdWorld.EditorTools
             BuildLaps.Lap("曲を集める");
 
             // 表情が別の .vmd になっている曲は、モーションに表情を重ねたクリップを作る
-            AssetDatabase.DeleteAsset(MergedDir);
             EnsureFolder(MergedDir);
+            Reuse.Begin();
+            _trackingControlType = FindTrackingControlType();
+            _playableLayerControlType = FindPlayableLayerControlType();
             // 曲 × パート（複数人のモーションなら、枠1・枠2 … が踊るそれぞれの .vmd）を「トラック」として並べる。1人の曲は1トラック
             var trackSong = new List<int>();
             var trackClips = new List<AnimationClip>();
@@ -154,8 +156,7 @@ namespace MmdWorld.EditorTools
             var inPlaceClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], MmdWorldLibrary.InPlaceClip(c), $"Track{t}_InPlace")).ToList();
             BuildLaps.Lap("表情を重ねたクリップ");
 
-            // ステーション用の Controller は、曲 × 区切りの数だけ作り直す（前の分は丸ごと消す）
-            AssetDatabase.DeleteAsset(StationDir);
+            // ステーション用の Controller は、曲 × 区切りの数だけ作る。材料（クリップ・開始の時刻・設定）が前の組み立てと同じものは作り直さずに使い回し、要らなくなったものは最後に消す
             for (int i = 0; AssetDatabase.LoadAssetAtPath<Object>($"{GeneratedDir}/Station_Song{i}.controller") != null; i++)
                 AssetDatabase.DeleteAsset($"{GeneratedDir}/Station_Song{i}.controller");
             EnsureFolder(StationDir);
@@ -184,7 +185,7 @@ namespace MmdWorld.EditorTools
             }
             Debug.Log($"[MmdWorld] ステーション用の Controller {segmentControllers.Count} 個 × 2（移動あり・その場）× 遅れを取り戻す版 {CatchUpVariants}（区切り: {string.Join(" / ", segments.Select(g => g.Count + " 個"))}、" +
                       $"パート: {string.Join(" / ", songPartCount.Select(n => n + " 人"))}）");
-            BuildLaps.Lap("ステーション用の Controller");
+            BuildLaps.Lap($"ステーション用の Controller（作った {Reuse.Created}・使い回した {Reuse.Reused}）");
             var previewController = BuildPreviewController(fullClips, inPlaceClips);
             var mannequinMaterial = LoadOrCreateMaterial(GeneratedDir + "/Mannequin.mat", new Color(0.85f, 0.85f, 0.9f));
             var mannequin = MannequinBuilder.BuildPrefab(GeneratedDir + "/Mannequin.prefab", GeneratedDir + "/MannequinAvatar.asset", mannequinMaterial);
@@ -206,6 +207,7 @@ namespace MmdWorld.EditorTools
 
             // 降りる前に座り直す Controller（トラッキングと FX の重みを戻す）。枠ごとの戻す専用のステーションに入れる
             var restore = BuildRestoreController();
+            Reuse.End(MergedDir, StationDir);
             var slots = new List<DanceSlot>();
             for (int i = 0; i < _slotCount; i++)
                 slots.Add(BuildSlot(i, system, segmentControllers.Count > 0 ? segmentControllers[0] : null, restore));
@@ -319,6 +321,8 @@ namespace MmdWorld.EditorTools
         static AnimatorController BuildStationController(AnimationClip clip, int track, int segment, float startTime, string suffix)
         {
             string path = $"{StationDir}/Track{track}_Seg{segment}{suffix}.controller";
+            if (Reuse.TryGet(path, $"{Reuse.ClipKey(clip)}|{startTime:R}|{_headFollowsDance}|{_faceOverFx}|{_trackingControlType != null}|{_playableLayerControlType != null}", out AnimatorController reused))
+                return reused;
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             var sm = controller.layers[0].stateMachine;
             // 移動ありのクリップ（ふだん）か、移動を抜いたクリップ（「その場」の枠）を、区切りの時刻から始める（座った瞬間に Start から Dance へ移り、遷移の offset で頭出しする）
@@ -339,8 +343,9 @@ namespace MmdWorld.EditorTools
         /// </summary>
         static AnimatorController BuildRestoreController()
         {
-            if (FindTrackingControlType() == null) return null;
+            if (_trackingControlType == null) return null;
             string path = $"{StationDir}/Restore.controller";
+            if (Reuse.TryGet(path, $"restore|{_playableLayerControlType != null}", out AnimatorController reused)) return reused;
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             var sm = controller.layers[0].stateMachine;
             var restore = sm.AddState("Restore");
@@ -362,9 +367,7 @@ namespace MmdWorld.EditorTools
         /// </summary>
         static void AddFxWeight(AnimatorState state, float weight)
         {
-            var type = AppDomain.CurrentDomain.GetAssemblies()
-                .Select(a => a.GetType("VRC.SDK3.Avatars.Components.VRCPlayableLayerControl"))
-                .FirstOrDefault(t => t != null);
+            var type = _playableLayerControlType;
             if (type == null) return;
             var behaviour = state.AddStateMachineBehaviour(type);
             var layer = type.GetField("layer");
@@ -377,6 +380,77 @@ namespace MmdWorld.EditorTools
         static Type FindTrackingControlType() => AppDomain.CurrentDomain.GetAssemblies()
             .Select(a => a.GetType("VRC.SDK3.Avatars.Components.VRCAnimatorTrackingControl"))
             .FirstOrDefault(t => t != null);
+
+        static Type FindPlayableLayerControlType() => AppDomain.CurrentDomain.GetAssemblies()
+            .Select(a => a.GetType("VRC.SDK3.Avatars.Components.VRCPlayableLayerControl"))
+            .FirstOrDefault(t => t != null);
+
+        // アバター SDK の部品の型（全部のアセンブリを探すので、組み立てのはじめに1回だけ探す。Controller ごとに探すと遅い）
+        static Type _trackingControlType, _playableLayerControlType;
+
+        /// <summary>直前の組み立てで、区切りの Controller・表情を重ねたクリップを作った数と使い回した数（自己テスト・計測用）。</summary>
+        public static (int created, int reused) LastReuse => (Reuse.Created, Reuse.Reused);
+
+        /// <summary>
+        /// 組み立てで作る Controller・クリップ（Generated/Station・Generated/Merged）のうち、材料が前の組み立てと同じものを使い回す。
+        /// 前は組み立てのたびに全部消して作り直していて、1つ 60ms ほどかかり（1曲・区切り 10 個で 100 個、6 秒）、GUID も変わるので
+        /// シーンの参照・git の差分・ほかの機械での取り込み直しが毎回 Controller の数だけ出ていた（2026-12-01 の計測）。
+        /// 材料の印（どのクリップのどの版か・開始の時刻・設定）は Generated/BuildKeys.txt に、パスごとに1行で覚える。
+        /// 作り方（BuildStationController・SegmentStates・WithFace）を変えたら Version を上げる（上げないと古い作りのまま使い回す）。
+        /// </summary>
+        static class Reuse
+        {
+            /// <summary>作り方の版。上げると、次の組み立てで全部作り直す</summary>
+            const int Version = 1;
+            const string KeysPath = GeneratedDir + "/BuildKeys.txt";
+            static Dictionary<string, string> _old = new Dictionary<string, string>(), _new = new Dictionary<string, string>();
+            public static int Created, Reused;
+
+            public static void Begin()
+            {
+                _old = new Dictionary<string, string>();
+                _new = new Dictionary<string, string>();
+                Created = Reused = 0;
+                if (!File.Exists(KeysPath)) return;
+                foreach (var line in File.ReadAllLines(KeysPath))
+                {
+                    int tab = line.IndexOf('\t');
+                    if (tab > 0) _old[line.Substring(0, tab)] = line.Substring(tab + 1);
+                }
+            }
+
+            /// <summary>クリップの印: どのアセットのどのクリップか（GUID と fileID）と、その取り込みの版（元のファイル・取り込みの設定と処理の版で変わる）。</summary>
+            public static string ClipKey(AnimationClip clip)
+            {
+                if (clip == null) return "none";
+                string path = AssetDatabase.GetAssetPath(clip);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(clip, out string guid, out long fileId);
+                return $"{guid}:{fileId}:{AssetDatabase.GetAssetDependencyHash(path)}";
+            }
+
+            /// <summary>path に、key と同じ材料で前に作ったものがあれば asset に入れて true。無ければ false（呼んだ側が作る）。どちらでも、今回使うものとして覚える。</summary>
+            public static bool TryGet<T>(string path, string key, out T asset) where T : Object
+            {
+                key = $"v{Version}|{key}";
+                _new[path] = key;
+                asset = _old.TryGetValue(path, out string old) && old == key ? AssetDatabase.LoadAssetAtPath<T>(path) : null;
+                if (asset != null) { Reused++; return true; }
+                // 材料が違う前の分が残っていれば消してから作る（同じパスに作り直す）
+                if (AssetDatabase.LoadMainAssetAtPath(path) != null) AssetDatabase.DeleteAsset(path);
+                Created++;
+                return false;
+            }
+
+            /// <summary>dirs の中の、今回使わなかった Controller・クリップを消し、印を書く。</summary>
+            public static void End(params string[] dirs)
+            {
+                foreach (string dir in dirs.Where(AssetDatabase.IsValidFolder))
+                    foreach (string path in AssetDatabase.FindAssets("", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).Distinct().ToList())
+                        if ((path.EndsWith(".controller") || path.EndsWith(".anim")) && !_new.ContainsKey(path))
+                            AssetDatabase.DeleteAsset(path);
+                File.WriteAllLines(KeysPath, _new.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value));
+            }
+        }
 
         static readonly string[] TrackingParts =
         {
@@ -395,7 +469,7 @@ namespace MmdWorld.EditorTools
         /// <summary>state に VRCAnimatorTrackingControl を付け、体の各部を trackingType にする。keepTracking の部位だけはトラッキングのままにする。</summary>
         static void AddTrackingControl(AnimatorState state, string trackingType, string keepTracking = null)
         {
-            var type = FindTrackingControlType();
+            var type = _trackingControlType;
             if (type == null)
             {
                 if (!_warnedTrackingControl)
@@ -423,12 +497,14 @@ namespace MmdWorld.EditorTools
         static AnimationClip WithFace(DanceSong song, AnimationClip body, string name)
         {
             if (song.face == null || body == null) return body;
+            string path = $"{MergedDir}/{name}.anim";
+            if (Reuse.TryGet(path, Reuse.ClipKey(body) + "|" + Reuse.ClipKey(song.face), out AnimationClip reused)) return reused;
             var merged = Object.Instantiate(body);
             merged.name = body.name + "（表情つき）";
             foreach (var binding in AnimationUtility.GetCurveBindings(song.face))
                 if (binding.type == typeof(SkinnedMeshRenderer))
                     AnimationUtility.SetEditorCurve(merged, binding, AnimationUtility.GetEditorCurve(song.face, binding));
-            AssetDatabase.CreateAsset(merged, $"{MergedDir}/{name}.anim");
+            AssetDatabase.CreateAsset(merged, path);
             return merged;
         }
 

@@ -9,6 +9,7 @@ namespace MmdWorld.Vmd
     /// 開始位置をステートの cycleOffset に持たせると、VRChat のステーションでは座るたびにクリップの頭から始まった（2026-11-17 に仮想の VR で確かめた）。
     /// そこで、「Start」ステートから踊りの「Dance」ステートへ、すぐに移る遷移を置き、遷移の offset（移った先の開始位置）で頭出しする。
     /// 移るのは Start に入って 0.005 秒たったあとの最初のフレームで、そのフレームの分（約 0.01 秒）だけ遅れて始まる。
+    /// 作り方を変えたら WorldBuilder の Reuse.Version を上げる（上げないと、組み立て直しても前に作った Controller を使い回す）。
     /// </summary>
     public static class SegmentStates
     {

@@ -159,6 +159,7 @@ VR では、ステーションに座っていても頭・手・足がトラッ�
 | 管理 | `Editor/MmdWorldManagerWindow.cs`, `MmdWorldLibrary.cs`, `MmdWorldSettings.cs` | マネージャーのウィンドウと、その操作の本体。`LibrarySelfTest` が batchmode で操作を一通り試す |
 | 外からの操作 | `Editor/DevCommands.cs` | 開いているエディタの `Temp/MmdCommand.txt` に処理名（BuildWorld・PlayCheckPreview・BuildAndTest・BuildAndTestAuto・OpenManager など）を書くと実行する |
 | 動作確認 | `Editor/PlayModeCheck.cs` | ClientSim の Play モードで「枠に入る → 再生」を自動で行い、様子をログに出す。客席側から舞台を 1.5 秒おきに撮って `unity/Temp/MmdPlayCheck/` に書き出す |
+| 重さを測る | `Editor/PerfProbe.cs` | batchmode の `MeasureBatch`（曲の一覧などの処理・.vmd の取り込み・組み立て）と、開いているエディタへの `PerfWindow` の命令（マネージャー・全ウィンドウを描く時間）。結果は `unity/Temp/MmdPerf.txt`。組み立ては毎回、各段の時間を `[MmdWorld.Perf]` の行でコンソールに出す |
 
 ### 踊らせ方
 

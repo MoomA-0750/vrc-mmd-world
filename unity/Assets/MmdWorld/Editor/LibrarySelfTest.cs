@@ -238,10 +238,10 @@ namespace MmdWorld.EditorTools
                 {
                     // 材料が同じなら、組み立て直しても区切りの Controller・表情を重ねたクリップを作り直さず使い回す（GUID も変わらない）
                     string Guid0() => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).First().segmentControllers[0]));
-                    string before = Guid0();
+                    string firstGuid = Guid0();
                     WorldBuilder.Build();
                     var (created, reused) = WorldBuilder.LastReuse;
-                    Check(created == 0 && reused > 0 && Guid0() == before, $"組み立て直しで、材料の変わらない Controller を使い回す（作った {created}・使い回した {reused}）");
+                    Check(created == 0 && reused > 0 && Guid0() == firstGuid, $"組み立て直しで、材料の変わらない Controller を使い回す（作った {created}・使い回した {reused}）");
                 }
                 var slots = UnityEngine.Object.FindObjectsOfType<DanceSlot>(true);
                 Check(slots.Length == 6, "枠が6つになる: " + slots.Length);

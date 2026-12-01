@@ -24,6 +24,34 @@ namespace MmdWorld.EditorTools
     /// </summary>
     public static class WorldBuilder
     {
+        /// <summary>組み立ての各段にかかった時間。最後に [MmdWorld.Perf] の1行でコンソールに出す（重さを調べるとき・直したあとに比べるときに使う）。</summary>
+        static class BuildLaps
+        {
+            static System.Diagnostics.Stopwatch _total, _lap;
+            static readonly List<string> Laps = new List<string>();
+
+            public static void Begin()
+            {
+                Laps.Clear();
+                _total = System.Diagnostics.Stopwatch.StartNew();
+                _lap = System.Diagnostics.Stopwatch.StartNew();
+            }
+
+            public static void Lap(string name)
+            {
+                if (_lap == null) return;
+                Laps.Add($"{name} {_lap.Elapsed.TotalSeconds:F2}s");
+                _lap.Restart();
+            }
+
+            public static void End()
+            {
+                if (_total == null) return;
+                Debug.Log($"[MmdWorld.Perf] 組み立て 計 {_total.Elapsed.TotalSeconds:F2}s（{string.Join("、", Laps)}）");
+                _total = _lap = null;
+            }
+        }
+
         const string RootDir = "Assets/MmdWorld";
         const string GeneratedDir = RootDir + "/Generated";
         const string ScriptsDir = RootDir + "/Scripts";
@@ -60,6 +88,7 @@ namespace MmdWorld.EditorTools
         public static void Build()
         {
             _warnedTrackingControl = false;
+            BuildLaps.Begin();
             SetupVrchatLayers();
             EnsureFolder(GeneratedDir);
             EnsureFolder(RootDir + "/Scenes");
@@ -75,6 +104,7 @@ namespace MmdWorld.EditorTools
             // batchmode では U# のコンパイルが走らないことがあり、新しいスクリプトのプログラムが未コンパイルのままだと
             // コンポーネントに値を入れられない（outdated behaviour version）。組み立ての前に必ず1回コンパイルする
             UdonSharpCompilerV1.CompileSync();
+            BuildLaps.Lap("U# のコンパイル");
 
             // VR で踊りを体に乗せる部品（アバター SDK の VRCSDK3A.dll）が無いと、VR では足踏み・トラッキングが戻らないなどになる。
             // 警告がコンソールに埋もれて気付けなかったので、エディタから組み立てるときは確かめる
@@ -97,6 +127,7 @@ namespace MmdWorld.EditorTools
                 else songs.Add(song);
             }
             Debug.Log($"[MmdWorld] 曲 {songs.Count} 件: {string.Join(", ", songs.Select(s => s.DisplayTitle))}");
+            BuildLaps.Lap("曲を集める");
 
             // 表情が別の .vmd になっている曲は、モーションに表情を重ねたクリップを作る
             AssetDatabase.DeleteAsset(MergedDir);
@@ -121,6 +152,7 @@ namespace MmdWorld.EditorTools
             // 「その場」の枠には、移動を抜いたクリップを使う
             var fullClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], c, $"Track{t}")).ToList();
             var inPlaceClips = trackClips.Select((c, t) => WithFace(songs[trackSong[t]], MmdWorldLibrary.InPlaceClip(c), $"Track{t}_InPlace")).ToList();
+            BuildLaps.Lap("表情を重ねたクリップ");
 
             // ステーション用の Controller は、曲 × 区切りの数だけ作り直す（前の分は丸ごと消す）
             AssetDatabase.DeleteAsset(StationDir);
@@ -152,11 +184,14 @@ namespace MmdWorld.EditorTools
             }
             Debug.Log($"[MmdWorld] ステーション用の Controller {segmentControllers.Count} 個 × 2（移動あり・その場）× 遅れを取り戻す版 {CatchUpVariants}（区切り: {string.Join(" / ", segments.Select(g => g.Count + " 個"))}、" +
                       $"パート: {string.Join(" / ", songPartCount.Select(n => n + " 人"))}）");
+            BuildLaps.Lap("ステーション用の Controller");
             var previewController = BuildPreviewController(fullClips, inPlaceClips);
             var mannequinMaterial = LoadOrCreateMaterial(GeneratedDir + "/Mannequin.mat", new Color(0.85f, 0.85f, 0.9f));
             var mannequin = MannequinBuilder.BuildPrefab(GeneratedDir + "/Mannequin.prefab", GeneratedDir + "/MannequinAvatar.asset", mannequinMaterial);
+            BuildLaps.Lap("お手本の Controller と人形");
 
             var scene = OpenSceneForBuild(out var rootPosition, out var rootRotation);
+            BuildLaps.Lap("シーンを開く");
             // ここから作るものは、最後に組み立てる部分の親の下へまとめる
             var keep = new HashSet<GameObject>(scene.GetRootGameObjects());
             float stageWidth = Mathf.Max(9f, _slotCount * SlotSpacing + 2.6f);
@@ -177,6 +212,7 @@ namespace MmdWorld.EditorTools
 
             var previewAnimators = BuildPreviewDancers(settings.previewDancers, mannequin, previewController, stageWidth);
             var slotAvatars = BuildSlotAvatars(settings.slotAvatars, previewController);
+            BuildLaps.Lap("枠・お手本・ワールドのアバターを置く");
 
             int tickCount = segments.Count > 0 ? segments.Max(g => g.Count) : 0;
             var panelUi = BuildPanel(system, tickCount);
@@ -247,6 +283,7 @@ namespace MmdWorld.EditorTools
 
             PruneNetworkIds();
             EditorSceneManager.SaveScene(scene, ScenePath);
+            BuildLaps.Lap("シーンの残りを作って保存");
             // 作る人がほかのシーンを足していたら残す
             if (!EditorBuildSettings.scenes.Any(sc => sc.path == ScenePath))
                 EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(EditorBuildSettings.scenes).ToArray();
@@ -256,6 +293,8 @@ namespace MmdWorld.EditorTools
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             Debug.Log("[MmdWorld] シーンを作りました: " + ScenePath + "（土台 " + MmdWorldVersion.Version + "）");
+            BuildLaps.Lap("設定を保存");
+            BuildLaps.End();
         }
 
         /// <summary>

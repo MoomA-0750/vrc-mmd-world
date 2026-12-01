@@ -43,6 +43,7 @@ namespace MmdWorld.EditorTools
     ///   Setting 名前 値   MmdWorldSettings の bool・int・float・string の欄を変えて保存する（試しの切り替え用）
     ///   ShowDetect [フォルダ]  マネージャーを開き、探すフォルダを変えて「フォルダから曲を探す」を押したところにする（登録はしない）
     ///   Refresh           AssetDatabase.Refresh
+    ///   PerfWindow        マネージャーのウィンドウを描く重さなどを測って Temp/MmdPerf.txt に書く（PerfProbe）
     /// </summary>
     [InitializeOnLoad]
     public static class DevCommands
@@ -185,6 +186,9 @@ namespace MmdWorld.EditorTools
                         break;
                     case "OpenManager":
                         MmdWorldManagerWindow.Open();
+                        break;
+                    case "PerfWindow":
+                        PerfProbe.MeasureWindow();
                         break;
                     case "Refresh":
                         AssetDatabase.Refresh();

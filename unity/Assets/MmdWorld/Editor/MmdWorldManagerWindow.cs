@@ -46,9 +46,36 @@ namespace MmdWorld.EditorTools
         static bool? _hasTrackingControl;
 
         void OnEnable() => Undo.undoRedoPerformed += MarkDirty;
-        void OnDisable() => Undo.undoRedoPerformed -= MarkDirty;
+        void OnDisable() { Undo.undoRedoPerformed -= MarkDirty; SaveNow(); }
         void OnProjectChange() { _avatarChecks.Clear(); MarkDirty(); }
         void OnFocus() { _projects = null; MarkDirty(); }
+        void OnLostFocus() => SaveNow();
+
+        // 曲・設定の保存は、打ち終わってから（最後の変更から SaveDelay 秒後か、ウィンドウを離れたとき）にまとめる。
+        // 1文字打つたびに SaveAssets すると、ファイルの書き出し・取り込み・Project が変わった知らせ・一覧の数え直しが毎回走り、打つのが重くなっていた（2026-12-01）
+        const double SaveDelay = 1.0;
+        double _saveAt = -1;
+
+        void SaveSoon()
+        {
+            _saveAt = EditorApplication.timeSinceStartup + SaveDelay;
+            EditorApplication.update -= SaveWhenIdle;
+            EditorApplication.update += SaveWhenIdle;
+        }
+
+        void SaveWhenIdle()
+        {
+            if (EditorApplication.timeSinceStartup >= _saveAt) SaveNow();
+        }
+
+        /// <summary>待っている保存があれば今する（組み立て・書き出しの前、ウィンドウを離れたとき・閉じたとき）。</summary>
+        void SaveNow()
+        {
+            EditorApplication.update -= SaveWhenIdle;
+            if (_saveAt < 0) return;
+            _saveAt = -1;
+            AssetDatabase.SaveAssets();
+        }
 
         void MarkDirty()
         {
@@ -105,7 +132,6 @@ namespace MmdWorld.EditorTools
             EditorGUILayout.Space(12);
             DrawWorld(settings);
             EditorGUILayout.EndScrollView();
-            if (GUI.changed) MarkDirty();
         }
 
         /// <summary>
@@ -126,6 +152,7 @@ namespace MmdWorld.EditorTools
                 EditorGUILayout.HelpBox($"土台が {settings.builtFrameworkVersion} から {MmdWorldVersion.Version} に変わりました。CHANGELOG.md の「更新のしかた」を見てから、ワールドを組み立て直してください（シーンの「{WorldBuilder.GeneratedRootName}」の外に置いたものは残ります）。", MessageType.Warning);
                 if (GUILayout.Button("ワールドを組み立て直す") && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 {
+                    SaveNow();
                     WorldBuilder.Build();
                     Show("組み立て直しました（土台 " + MmdWorldVersion.Version + "）", MessageType.Info);
                 }
@@ -221,6 +248,8 @@ namespace MmdWorld.EditorTools
                     float step = EditorGUILayout.FloatField(new GUIContent("区切りの間隔（秒）", "シーク・範囲再生・途中からの参加の区切り。細かいほどステーション用の Controller が増える。区切りの時刻を直接並べたいときは曲のアセットの seekPoints に入れる"), song.seekStep);
                     if (EditorGUI.EndChangeCheck())
                     {
+                        // 題名・音のずれ・立ち位置は、数え直すもの（区切り・長さ・踊りか・アバターの表情）に関わらない
+                        if (motion != song.motion || face != song.face || partsChanged || audio != song.audio || Mathf.Max(2f, step) != song.seekStep) MarkDirty();
                         Undo.RecordObject(song, "曲の設定");
                         song.motion = motion;
                         song.face = face;
@@ -244,7 +273,7 @@ namespace MmdWorld.EditorTools
                         EditorGUILayout.LabelField(lengths, EditorStyles.miniLabel);
                 }
             }
-            if (songChanged) AssetDatabase.SaveAssets();
+            if (songChanged) SaveSoon();
         }
 
         /// <summary>
@@ -429,6 +458,7 @@ namespace MmdWorld.EditorTools
                         string path = EditorUtility.SaveFilePanel("曲の一覧を書き出す", "", "mmd-world-songs.json", "json");
                         if (!string.IsNullOrEmpty(path))
                         {
+                            SaveNow();
                             MmdWorldExport.ExportJson(path);
                             Show($"{songs.Count} 曲を書き出しました: {path}", MessageType.Info);
                         }
@@ -439,6 +469,7 @@ namespace MmdWorld.EditorTools
                         string path = EditorUtility.SaveFilePanel("曲を素材ごと書き出す", "", "mmd-world-songs.unitypackage", "unitypackage");
                         if (!string.IsNullOrEmpty(path))
                         {
+                            SaveNow();
                             var assets = MmdWorldExport.ExportPackage(path);
                             Show($"{songs.Count} 曲（{assets.Count} ファイル）を書き出しました: {path}", MessageType.Info);
                         }
@@ -709,21 +740,22 @@ namespace MmdWorld.EditorTools
             if (GUILayout.Button("ワールドを組み立て直す", GUILayout.Height(32)))
             {
                 if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                SaveNow();
                 WorldBuilder.Build();
                 Show("組み立て直しました: " + WorldBuilder.ScenePath, MessageType.Info);
                 GUIUtility.ExitGUI();
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Play で確かめる")) PlayModeCheck.Begin(false);
-                if (GUILayout.Button("VRChat で試す（Build & Test）")) DevCommands.BuildAndTest(false);
+                if (GUILayout.Button("Play で確かめる")) { SaveNow(); PlayModeCheck.Begin(false); }
+                if (GUILayout.Button("VRChat で試す（Build & Test）")) { SaveNow(); DevCommands.BuildAndTest(false); }
             }
         }
 
-        static void Save(MmdWorldSettings settings)
+        void Save(MmdWorldSettings settings)
         {
             EditorUtility.SetDirty(settings);
-            AssetDatabase.SaveAssets();
+            SaveSoon();
         }
 
         void Show(string message, MessageType type)

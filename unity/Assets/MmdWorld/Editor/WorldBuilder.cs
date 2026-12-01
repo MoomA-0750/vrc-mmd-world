@@ -89,6 +89,8 @@ namespace MmdWorld.EditorTools
         {
             _warnedTrackingControl = false;
             BuildLaps.Begin();
+            // マネージャーは曲・設定の保存を打ち終わるまで待つので、組み立ての前に保存しておく（シーンを開き直すと読み直すため）
+            AssetDatabase.SaveAssets();
             SetupVrchatLayers();
             EnsureFolder(GeneratedDir);
             EnsureFolder(RootDir + "/Scenes");

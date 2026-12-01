@@ -91,6 +91,29 @@ namespace MmdWorld.EditorTools
                 }
         }
 
+        /// <summary>シーンの DanceSystem・設定・曲を選んだときの、Inspector を描く重さ。</summary>
+        static void MeasureInspector()
+        {
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            var inspectorType = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
+            var repaintNow = typeof(EditorWindow).GetMethod("RepaintImmediately", any);
+            var inspectors = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().ToList();
+            if (inspectors.Count == 0) { Report("Inspector が開いていない"); return; }
+            var targets = new List<(string name, UnityEngine.Object obj)>
+            {
+                ("DanceSystem", UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Select(d => d.gameObject).FirstOrDefault()),
+                ("設定", MmdWorldSettings.LoadOrCreate()),
+                ("曲", MmdWorldLibrary.Songs().FirstOrDefault()),
+            };
+            foreach (var (name, obj) in targets.Where(t => t.obj != null))
+            {
+                Selection.activeObject = obj;
+                foreach (var w in inspectors) repaintNow.Invoke(w, null);
+                Report($"Inspector（{name} を選ぶ） 描き直し {Time(() => { foreach (var w in inspectors) repaintNow.Invoke(w, null); }, 10):F1}ms");
+            }
+            Selection.activeObject = null;
+        }
+
         /// <summary>表情を重ねたクリップを作る各段（WorldBuilder.WithFace と同じ手順）。曲の1つ目のモーションを、体にも表情にも使う。</summary>
         public static void MeasureMerge()
         {
@@ -139,6 +162,8 @@ namespace MmdWorld.EditorTools
                     EditorUtility.SetDirty(song);
                     AssetDatabase.SaveAssets();
                 }
+                window.Close();
+                MeasureInspector();
             }
             catch (Exception e)
             {

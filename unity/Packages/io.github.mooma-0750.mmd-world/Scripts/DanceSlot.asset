@@ -61,7 +61,7 @@ MonoBehaviour:
       Data: 3|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MmdWorld.DanceSystem, Assembly-CSharp
+      Data: MmdWorld.DanceSystem, MmdWorld.Runtime
     - Name: 
       Entry: 8
       Data: 

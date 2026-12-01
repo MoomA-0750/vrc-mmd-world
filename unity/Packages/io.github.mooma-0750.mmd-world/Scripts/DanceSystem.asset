@@ -298,7 +298,7 @@ MonoBehaviour:
       Data: 17|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MmdWorld.DanceSlot[], Assembly-CSharp
+      Data: MmdWorld.DanceSlot[], MmdWorld.Runtime
     - Name: 
       Entry: 8
       Data: 
@@ -692,7 +692,7 @@ MonoBehaviour:
       Data: 39|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MmdWorld.DanceTablet, Assembly-CSharp
+      Data: MmdWorld.DanceTablet, MmdWorld.Runtime
     - Name: 
       Entry: 8
       Data: 
@@ -752,7 +752,7 @@ MonoBehaviour:
       Data: 43|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MmdWorld.DancePermissions, Assembly-CSharp
+      Data: MmdWorld.DancePermissions, MmdWorld.Runtime
     - Name: 
       Entry: 8
       Data: 
@@ -815,7 +815,7 @@ MonoBehaviour:
       Data: 47|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MmdWorld.DanceSeekBar[], Assembly-CSharp
+      Data: MmdWorld.DanceSeekBar[], MmdWorld.Runtime
     - Name: 
       Entry: 8
       Data: 
@@ -5517,7 +5517,7 @@ MonoBehaviour:
       Data: 283|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MmdWorld.DanceStation[], Assembly-CSharp
+      Data: MmdWorld.DanceStation[], MmdWorld.Runtime
     - Name: 
       Entry: 8
       Data: 

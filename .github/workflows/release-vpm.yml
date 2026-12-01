@@ -1,0 +1,83 @@
+# 土台を公開する（VPM の zip と .unitypackage を GitHub Release に置き、VPM のリポジトリの一覧 index.json を GitHub Pages に置く）。
+# 外に出る操作なので、push では動かさない。Actions の画面か `gh workflow run release-vpm.yml` で手で動かしたときだけ動く。
+# 前もって: リポジトリの Settings → Pages の Source を「GitHub Actions」にする。
+# 版は package.json の version（MmdWorldVersion.Version・CHANGELOG.md の先頭とそろっていなければ止まる）。同じ版の Release が既にあれば止まる。
+name: release-vpm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-vpm
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 版を確かめる
+        id: version
+        run: |
+          python3 tools/vpm/build.py check
+          echo "version=$(python3 -c 'import json;print(json.load(open("unity/Packages/io.github.mooma-0750.mmd-world/package.json"))["version"])')" >> "$GITHUB_OUTPUT"
+
+      - name: 同じ版の Release が無いことを確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "v${{ steps.version.outputs.version }} は公開済み。版を上げてから動かす" >&2; exit 1
+          fi
+
+      - name: 前の一覧を取ってきて、今の版を足して作る
+        run: |
+          url=$(python3 -c 'import json;print(json.load(open("tools/vpm/source.json"))["url"])')
+          if curl -fsSL "$url" -o previous-index.json; then
+            python3 tools/vpm/build.py build --out site --merge previous-index.json
+          else
+            echo "前の一覧が無い（最初の公開）"
+            python3 tools/vpm/build.py build --out site
+          fi
+
+      - name: Release を作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.version.outputs.version }}
+          notes=$(python3 - "$v" <<'PY'
+          import re, sys
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^## " + re.escape(sys.argv[1]) + r".*?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+          print(m.group(1).strip() if m else "")
+          PY
+          )
+          gh release create "v$v" --title "MMD World $v" --notes "$notes" \
+            "site/io.github.mooma-0750.mmd-world-$v.zip" \
+            "site/io.github.mooma-0750.mmd-world-$v.unitypackage"
+
+      - name: 一覧だけを Pages に置く
+        run: |
+          mkdir -p pages
+          cp site/index.json pages/index.json
+          cat > pages/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>MMD World VPM</title>
+          <p>VCC / ALCOM に次の URL をリポジトリとして足してください: <code>https://mooma-0750.github.io/vrc-mmd-world/index.json</code></p>
+          <p><a href="vcc://vpm/addRepo?url=https%3A%2F%2Fmooma-0750.github.io%2Fvrc-mmd-world%2Findex.json">VCC に足す</a></p>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -23,6 +23,7 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
 - Windows で: 自己テスト（`LibrarySelfTest.RunFromCommandLine`）・組み立て・Unity の書き出し（`MmdWorldExport.ExportFrameworkFromCommandLine`）を流している最中（この文書を書いた時点）
 - まっさらなプロジェクトへの導入の確かめ（VPM の zip を展開／.unitypackage を Import → 組み立て）。手順は SPEC「土台を配る」の確かめる手順
 - 大きな変更なので、push の前に change-reviewer に見てもらう
+- 重さの直し（cc8b495〜79b74d8、組み立ての使い回し・マネージャーの保存のまとめなど）は済んで確かめ済み。直していない残る課題（スクリプトを変えたあとのコンパイル・読み直し、表情を重ねたクリップの保存 2.8 秒、アバターの取り込み）は `docs/decisions.md` 2026-12-01「組み立て直し・取り込みが遅い…」の「残る課題」。手を付けるときは `PerfProbe` で前の値を取ってから
 - 本人の判断待ち（確認一覧にある）
   - 公開してよいか（Pages の Source を「GitHub Actions」にする操作も本人）。名前 `io.github.mooma-0750.mmd-world` と版 1.0.0 でよいか
   - PerfProbe を配る土台に入れるか（仮は入れない）

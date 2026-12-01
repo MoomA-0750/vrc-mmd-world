@@ -136,6 +136,14 @@ namespace MmdWorld.EditorTools
             Reuse.Begin();
             _trackingControlType = FindTrackingControlType();
             _playableLayerControlType = FindPlayableLayerControlType();
+            // Controller の中の部品は、アバター SDK の DLL（LocalOnly に各自で入れる）の GUID で部品を指す。DLL を入れ直して GUID が変わったら作り直す
+            _sdkKey = $"{ScriptKey(_trackingControlType)}|{ScriptKey(_playableLayerControlType)}";
+            if (_trackingControlType == null && !_warnedTrackingControl)
+            {
+                // 使い回すと Controller を作らないので、部品が無い知らせはここで出す
+                Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl が無いので、VR では踊りが頭・手・足のトラッキングに上書きされる。アバターの SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れる（README）");
+                _warnedTrackingControl = true;
+            }
             // 曲 × パート（複数人のモーションなら、枠1・枠2 … が踊るそれぞれの .vmd）を「トラック」として並べる。1人の曲は1トラック
             var trackSong = new List<int>();
             var trackClips = new List<AnimationClip>();
@@ -227,7 +235,7 @@ namespace MmdWorld.EditorTools
 
             // 降りる前に座り直す Controller（トラッキングと FX の重みを戻す）。枠ごとの戻す専用のステーションに入れる
             var restore = BuildRestoreController();
-            Reuse.End(MergedDir, StationDir);
+            Reuse.Prune(MergedDir, StationDir);
             var slots = new List<DanceSlot>();
             for (int i = 0; i < _slotCount; i++)
                 slots.Add(BuildSlot(i, system, segmentControllers.Count > 0 ? segmentControllers[0] : null, restore));
@@ -314,6 +322,7 @@ namespace MmdWorld.EditorTools
             settings.builtFrameworkVersion = MmdWorldVersion.Version;
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
+            Reuse.Save();
             Debug.Log("[MmdWorld] シーンを作りました: " + ScenePath + "（土台 " + MmdWorldVersion.Version + "）");
             BuildLaps.Lap("設定を保存");
             BuildLaps.End();
@@ -341,7 +350,7 @@ namespace MmdWorld.EditorTools
         static AnimatorController BuildStationController(AnimationClip clip, int track, int segment, float startTime, string suffix)
         {
             string path = $"{StationDir}/Track{track}_Seg{segment}{suffix}.controller";
-            if (Reuse.TryGet(path, $"{Reuse.ClipKey(clip)}|{startTime:R}|{_headFollowsDance}|{_faceOverFx}|{_trackingControlType != null}|{_playableLayerControlType != null}", out AnimatorController reused))
+            if (Reuse.TryGet(path, $"{Reuse.ClipKey(clip)}|{startTime:R}|{_headFollowsDance}|{_faceOverFx}|{_sdkKey}", out AnimatorController reused))
                 return reused;
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             var sm = controller.layers[0].stateMachine;
@@ -365,7 +374,7 @@ namespace MmdWorld.EditorTools
         {
             if (_trackingControlType == null) return null;
             string path = $"{StationDir}/Restore.controller";
-            if (Reuse.TryGet(path, $"restore|{_playableLayerControlType != null}", out AnimatorController reused)) return reused;
+            if (Reuse.TryGet(path, $"restore|{_sdkKey}", out AnimatorController reused)) return reused;
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             var sm = controller.layers[0].stateMachine;
             var restore = sm.AddState("Restore");
@@ -407,6 +416,15 @@ namespace MmdWorld.EditorTools
 
         // アバター SDK の部品の型（全部のアセンブリを探すので、組み立てのはじめに1回だけ探す。Controller ごとに探すと遅い）
         static Type _trackingControlType, _playableLayerControlType;
+        static string _sdkKey;
+
+        /// <summary>型の MonoScript の GUID と fileID（無ければ none）。Controller に付けた部品は、これで型を指して保存される。</summary>
+        static string ScriptKey(Type type)
+        {
+            if (type == null) return "none";
+            var script = MonoImporter.GetAllRuntimeMonoScripts().FirstOrDefault(m => m != null && m.GetClass() == type);
+            return script != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(script, out string guid, out long fileId) ? $"{guid}:{fileId}" : type.Assembly.ManifestModule.ModuleVersionId.ToString();
+        }
 
         /// <summary>直前の組み立てで、区切りの Controller・表情を重ねたクリップを作った数と使い回した数（自己テスト・計測用）。</summary>
         public static (int created, int reused) LastReuse => (Reuse.Created, Reuse.Reused);
@@ -437,6 +455,9 @@ namespace MmdWorld.EditorTools
                     int tab = line.IndexOf('\t');
                     if (tab > 0) _old[line.Substring(0, tab)] = line.Substring(tab + 1);
                 }
+                // 読んだら空にする。印を書き直すのは組み立てが最後まで通って保存したあと（Save）。途中で失敗したり落ちたりしたら、次は全部作り直す
+                // （空にしないと、ディスクには新しい材料で作ったものがあるのに、印は前の材料のまま残り、材料を戻したときに違う中身を使い回す）
+                File.WriteAllText(KeysPath, "");
             }
 
             /// <summary>クリップの印: どのアセットのどのクリップか（GUID と fileID）と、その取り込みの版（元のファイル・取り込みの設定と処理の版で変わる）。</summary>
@@ -461,13 +482,25 @@ namespace MmdWorld.EditorTools
                 return false;
             }
 
-            /// <summary>dirs の中の、今回使わなかった Controller・クリップを消し、印を書く。</summary>
-            public static void End(params string[] dirs)
+            /// <summary>
+            /// dirs の中の、今回使わなかった Controller・クリップをまとめて消す。
+            /// 1つずつ DeleteAsset すると、消すたびに取り込みの見直し（約 60ms）が走り、曲や区切りが減ったときに数百回になっていた（自己テストで 306 個消して 20 秒）。
+            /// </summary>
+            public static void Prune(params string[] dirs)
             {
-                foreach (string dir in dirs.Where(AssetDatabase.IsValidFolder))
-                    foreach (string path in AssetDatabase.FindAssets("", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).Distinct().ToList())
-                        if ((path.EndsWith(".controller") || path.EndsWith(".anim")) && !_new.ContainsKey(path))
-                            AssetDatabase.DeleteAsset(path);
+                var unused = dirs.Where(AssetDatabase.IsValidFolder)
+                    .SelectMany(dir => AssetDatabase.FindAssets("", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath))
+                    .Distinct()
+                    .Where(path => (path.EndsWith(".controller") || path.EndsWith(".anim")) && !_new.ContainsKey(path))
+                    .ToArray();
+                if (unused.Length == 0) return;
+                var failed = new List<string>();
+                if (!AssetDatabase.DeleteAssets(unused, failed)) Debug.LogWarning("[MmdWorld] 要らなくなった生成物を消せなかった: " + string.Join(", ", failed));
+            }
+
+            /// <summary>印を書く。組み立てが最後まで通って、作ったものを保存したあとに呼ぶ。</summary>
+            public static void Save()
+            {
                 File.WriteAllLines(KeysPath, _new.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value));
             }
         }

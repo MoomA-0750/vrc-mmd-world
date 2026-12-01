@@ -242,6 +242,23 @@ namespace MmdWorld.EditorTools
                     WorldBuilder.Build();
                     var (created, reused) = WorldBuilder.LastReuse;
                     Check(created == 0 && reused > 0 && Guid0() == firstGuid, $"組み立て直しで、材料の変わらない Controller を使い回す（作った {created}・使い回した {reused}）");
+                    // 材料（設定）を変えたら作り直し、要らなくなったものは消す
+                    const string stalePath = "Assets/MmdWorld/Generated/Station/SelfTestUnused.controller";
+                    UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(stalePath);
+                    settings = MmdWorldSettings.LoadOrCreate();
+                    settings.faceOverFx = !settings.faceOverFx;
+                    EditorUtility.SetDirty(settings);
+                    WorldBuilder.Build();
+                    var (createdAfterChange, _) = WorldBuilder.LastReuse;
+                    bool staleGone = AssetDatabase.LoadMainAssetAtPath(stalePath) == null;
+                    settings = MmdWorldSettings.LoadOrCreate();
+                    settings.faceOverFx = !settings.faceOverFx;
+                    EditorUtility.SetDirty(settings);
+                    WorldBuilder.Build();
+                    var (createdBack, _) = WorldBuilder.LastReuse;
+                    settings = MmdWorldSettings.LoadOrCreate();
+                    Check(createdAfterChange > 0 && createdBack > 0 && staleGone,
+                          $"設定を変えると Controller を作り直し（変えたとき {createdAfterChange}・戻したとき {createdBack}）、要らなくなった Controller は消す（{(staleGone ? "消えた" : "残った")}）");
                 }
                 var slots = UnityEngine.Object.FindObjectsOfType<DanceSlot>(true);
                 Check(slots.Length == 6, "枠が6つになる: " + slots.Length);

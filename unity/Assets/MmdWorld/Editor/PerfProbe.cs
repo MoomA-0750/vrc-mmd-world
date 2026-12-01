@@ -168,11 +168,18 @@ namespace MmdWorld.EditorTools
                     // OnGUI が1文字ごとにすること: 直す前は保存して Project が変わった知らせで数え直す。直したあとは保存を待つ（SaveSoon）だけ
                     var saveSoon = type.GetMethod("SaveSoon", any);
                     Action perKey = saveSoon != null ? () => saveSoon.Invoke(window, null) : () => { AssetDatabase.SaveAssets(); Call("OnProjectChange"); };
-                    Report($"題名を1文字打ったとき {Time(() => { song.title += "x"; EditorUtility.SetDirty(song); perKey(); Draw(); }, 10):F1}ms（{(saveSoon != null ? "保存は打ち終わってから" : "1文字ごとに保存")}）");
-                    Call("SaveNow");
-                    song.title = title;
-                    EditorUtility.SetDirty(song);
-                    AssetDatabase.SaveAssets();
+                    try
+                    {
+                        Report($"題名を1文字打ったとき {Time(() => { song.title += "x"; EditorUtility.SetDirty(song); perKey(); Draw(); }, 10):F1}ms（{(saveSoon != null ? "保存は打ち終わってから" : "1文字ごとに保存")}）");
+                    }
+                    finally
+                    {
+                        // 途中で失敗しても、題名は必ず元に戻して保存する（足した x が作る人の曲に残らないように）
+                        song.title = title;
+                        EditorUtility.SetDirty(song);
+                        Call("SaveNow");
+                        AssetDatabase.SaveAssets();
+                    }
                 }
                 window.Close();
                 MeasureAllWindows();

@@ -1,0 +1,28 @@
+{
+    "name": "MmdWorld.Editor",
+    "rootNamespace": "MmdWorld.EditorTools",
+    "references": [
+        "MmdWorld.Runtime",
+        "MmdWorld.Vmd.Editor",
+        "VRC.SDK3",
+        "VRC.SDKBase",
+        "VRC.SDKBase.Editor",
+        "VRC.SDK3.Editor",
+        "VRC.Udon",
+        "VRC.Udon.Editor",
+        "UdonSharp.Runtime",
+        "UdonSharp.Editor",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

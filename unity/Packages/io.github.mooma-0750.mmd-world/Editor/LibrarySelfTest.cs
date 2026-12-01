@@ -206,10 +206,11 @@ namespace MmdWorld.EditorTools
                 File.Delete(package);
                 string framework = Path.Combine(Path.GetTempPath(), "mmdworld-selftest-framework.unitypackage");
                 var frameworkAssets = MmdWorldExport.ExportFramework(framework);
-                Check(File.Exists(framework) && frameworkAssets.Contains("Assets/MmdWorld/Scripts/DanceSystem.cs") && frameworkAssets.Contains("Assets/MmdWorld/Vmd/Editor/VmdImporter.cs")
-                      && frameworkAssets.Contains("Assets/MmdWorld/Editor/WorldBuilder.cs")
+                Check(File.Exists(framework) && frameworkAssets.Contains(MmdWorldVersion.PackageRoot + "/Scripts/DanceSystem.cs") && frameworkAssets.Contains(MmdWorldVersion.PackageRoot + "/Vmd/Editor/VmdImporter.cs")
+                      && frameworkAssets.Contains(MmdWorldVersion.PackageRoot + "/Editor/WorldBuilder.cs") && frameworkAssets.Contains(MmdWorldVersion.PackageRoot + "/package.json")
+                      && frameworkAssets.Contains(MmdWorldVersion.ManifestPath) && !frameworkAssets.Any(p => p.Contains("PerfProbe") || p.StartsWith("Assets/"))
                       && !frameworkAssets.Any(p => p.StartsWith(MmdWorldLibrary.SongsDir) || p.Contains("/LocalOnly/") || p.Contains("/Generated/") || p.EndsWith(".unity") || p == MmdWorldSettings.AssetPath),
-                      $"土台の書き出しに、スクリプト・道具・VMD の取り込みが入り、曲・アバター・シーン・設定は入らない（{frameworkAssets.Count} ファイル）");
+                      $"土台の書き出しに、パッケージ（スクリプト・道具・VMD の取り込み・package.json・ファイルの一覧）が入り、曲・アバター・シーン・設定・開発用の道具は入らない（{frameworkAssets.Count} ファイル）");
                 File.Delete(framework);
                 song.audioOffset = 0f;
                 song.partOffsets = new List<Vector3>();
@@ -477,7 +478,7 @@ namespace MmdWorld.EditorTools
 
             // 前の版から残ったファイル: 一覧に無い土台のファイルを見分けて消す。一覧が無ければ（開発用のリポジトリ）何も出さない
             check(MmdWorldVersion.StaleFiles().Count == 0, "土台のファイルの一覧が無ければ、古いファイルは無いとみなす");
-            const string stalePath = "Assets/MmdWorld/Editor/SelfTestStale.txt";
+            const string stalePath = MmdWorldVersion.PackageRoot + "/Editor/SelfTestStale.txt";
             try
             {
                 MmdWorldVersion.WriteManifest(MmdWorldVersion.ManifestPath, MmdWorldVersion.FrameworkFiles());
@@ -495,6 +496,28 @@ namespace MmdWorld.EditorTools
             }
             check(UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).All(p => p.blueprintId == (savedId ?? "")), "確かめのあと、ワールド ID を元に戻す");
             check(!File.Exists(MmdWorldVersion.ManifestPath) && !File.Exists(MmdWorldVersion.ManifestPath + ".meta"), "確かめのあと、一覧は残さない");
+
+            // 0.x の置き場所（Assets/MmdWorld/Scripts など）に残った土台を見つけて消す
+            const string legacyDir = "Assets/MmdWorld/Vmd/Editor";
+            bool hadLegacy = AssetDatabase.IsValidFolder(legacyDir);
+            check(!hadLegacy && MmdWorldVersion.LegacyFoldersPresent().Count == 0, "開発用のプロジェクトには、前の置き場所の土台が無い: " + string.Join(", ", MmdWorldVersion.LegacyFoldersPresent()));
+            if (!hadLegacy)
+            {
+                try
+                {
+                    Directory.CreateDirectory(legacyDir);
+                    File.WriteAllText(legacyDir + "/SelfTestLegacy.txt", "前の置き場所の土台のファイルの代わり");
+                    AssetDatabase.Refresh();
+                    check(MmdWorldVersion.LegacyFoldersPresent().SequenceEqual(new[] { legacyDir }), "前の置き場所に残った土台を見つける");
+                    check(MmdWorldVersion.DeleteLegacyFolders() == 1 && !AssetDatabase.IsValidFolder(legacyDir) && AssetDatabase.IsValidFolder(MmdWorldVersion.PackageRoot + "/Vmd/Editor"),
+                          "前の置き場所の土台だけを消し、パッケージの土台は消さない");
+                }
+                finally
+                {
+                    if (AssetDatabase.IsValidFolder(legacyDir)) AssetDatabase.DeleteAsset(legacyDir);
+                    if (AssetDatabase.IsValidFolder("Assets/MmdWorld/Vmd") && AssetDatabase.FindAssets("", new[] { "Assets/MmdWorld/Vmd" }).Length == 0) AssetDatabase.DeleteAsset("Assets/MmdWorld/Vmd");
+                }
+            }
 
             // 版を持つ前の設定を、今の形に移す
             var old = ScriptableObject.CreateInstance<MmdWorldSettings>();

@@ -1,0 +1,30 @@
+{
+  "name": "io.github.mooma-0750.mmd-world",
+  "displayName": "MMD World",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "VRChat のワールドで、参加した人のアバターが MMD のモーション（.vmd）で曲に合わせて踊れるようにする土台。曲・アバター・設定は作る人のプロジェクトの Assets/MmdWorld に置く。",
+  "author": {
+    "name": "MoomA",
+    "url": "https://github.com/MoomA-0750/vrc-mmd-world"
+  },
+  "documentationUrl": "https://github.com/MoomA-0750/vrc-mmd-world#readme",
+  "changelogUrl": "https://github.com/MoomA-0750/vrc-mmd-world/blob/main/CHANGELOG.md",
+  "license": "MIT",
+  "vpmDependencies": {
+    "com.vrchat.worlds": ">=3.10.5"
+  },
+  "legacyFolders": {
+    "Assets\\MmdWorld\\Scripts": "",
+    "Assets\\MmdWorld\\Editor": "",
+    "Assets\\MmdWorld\\Vmd\\Editor": ""
+  },
+  "keywords": [
+    "vrchat",
+    "world",
+    "mmd",
+    "vmd",
+    "dance",
+    "udonsharp"
+  ]
+}

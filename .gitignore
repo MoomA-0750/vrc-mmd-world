@@ -37,5 +37,5 @@ unity/ProjectSettings/lilToonSetting.json.meta
 __pycache__/
 
 # 土台を書き出すときだけ作る一覧（開発用のリポジトリには置かない）
-unity/Assets/MmdWorld/Editor/FrameworkManifest.txt
-unity/Assets/MmdWorld/Editor/FrameworkManifest.txt.meta
+unity/Packages/io.github.mooma-0750.mmd-world/FrameworkManifest.txt
+unity/Packages/io.github.mooma-0750.mmd-world/FrameworkManifest.txt.meta

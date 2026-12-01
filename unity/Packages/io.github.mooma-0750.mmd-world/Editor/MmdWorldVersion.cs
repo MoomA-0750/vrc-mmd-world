@@ -19,10 +19,35 @@ namespace MmdWorld.EditorTools
         /// 土台の版（major.minor.patch）。作る人のワールドに影響する変更（設定・シーンの作り・土台のフォルダの中身・曲の扱い）をしたら上げ、CHANGELOG.md に「更新のしかた」を書く。
         /// 組み立て直すだけで済む変更は patch か minor、作る人の手作業が要る変更は major を上げる
         /// </summary>
-        public const string Version = "0.2.1";
+        public const string Version = "1.0.0";
+
+        /// <summary>土台のパッケージの名前（VPM・UPM の名前。package.json の name）。</summary>
+        public const string PackageName = "io.github.mooma-0750.mmd-world";
+
+        /// <summary>土台のパッケージのフォルダ（AssetDatabase のパス）。VCC で入れても .unitypackage で入れても、ここに置かれる。</summary>
+        public const string PackageRoot = "Packages/" + PackageName;
 
         /// <summary>書き出した土台に入れる、その版の土台のファイルの一覧。開発用のリポジトリには置かない（置くと、あとから足したファイルが古いファイルに見える）</summary>
-        public const string ManifestPath = "Assets/MmdWorld/Editor/FrameworkManifest.txt";
+        public const string ManifestPath = PackageRoot + "/FrameworkManifest.txt";
+
+        /// <summary>
+        /// 0.x の土台を置いていた場所（Assets の下）。1.0.0 から土台はパッケージ（PackageRoot）にある。ここが残っていると、同じ GUID のファイルが2か所に分かれ、コンパイルできない。
+        /// VCC で入れると package.json の legacyFolders で消える。.unitypackage で入れた人には、マネージャーが知らせて消すボタンを出す
+        /// </summary>
+        public static readonly string[] LegacyFolders = { "Assets/MmdWorld/Scripts", "Assets/MmdWorld/Editor", "Assets/MmdWorld/Vmd/Editor" };
+
+        /// <summary>前の置き場所に残っている土台のフォルダ。</summary>
+        public static List<string> LegacyFoldersPresent() => LegacyFolders.Where(AssetDatabase.IsValidFolder).ToList();
+
+        /// <summary>前の置き場所の土台のフォルダを消す。消した数を返す。</summary>
+        public static int DeleteLegacyFolders()
+        {
+            var present = LegacyFoldersPresent();
+            var failed = new List<string>();
+            AssetDatabase.DeleteAssets(present.ToArray(), failed);
+            foreach (var p in present.Except(failed)) Debug.Log("[MmdWorld] 前の置き場所の土台を消す: " + p);
+            return present.Count - failed.Count;
+        }
 
         /// <summary>土台のフォルダにある全ファイル（.meta を除く、Assets からのパス）。</summary>
         public static List<string> FrameworkFiles()

@@ -43,12 +43,18 @@ namespace MmdWorld.EditorTools
     ///   Setting 名前 値   MmdWorldSettings の bool・int・float・string の欄を変えて保存する（試しの切り替え用）
     ///   ShowDetect [フォルダ]  マネージャーを開き、探すフォルダを変えて「フォルダから曲を探す」を押したところにする（登録はしない）
     ///   Refresh           AssetDatabase.Refresh
-    ///   PerfWindow        マネージャーのウィンドウを描く重さなどを測って Temp/MmdPerf.txt に書く（PerfProbe）
+    ///   PerfWindow        マネージャーのウィンドウを描く重さなどを測って Temp/MmdPerf.txt に書く（PerfProbe。開発用のリポジトリの Assets/MmdWorldDev にあり、配る土台には入らない。Extra から足す）
     /// </summary>
     [InitializeOnLoad]
     public static class DevCommands
     {
         public const string CommandFile = "Temp/MmdCommand.txt";
+
+        /// <summary>
+        /// 土台の外（開発用のリポジトリの Assets/MmdWorldDev など、配る土台に入れない道具）が足す処理。処理名 → 引数（処理名のあとの語）を受ける処理。
+        /// 足す側は [InitializeOnLoad] の静的コンストラクタで入れる
+        /// </summary>
+        public static readonly System.Collections.Generic.Dictionary<string, Action<string[]>> Extra = new System.Collections.Generic.Dictionary<string, Action<string[]>>();
         static double _nextPoll;
 
         static DevCommands()
@@ -187,13 +193,15 @@ namespace MmdWorld.EditorTools
                     case "OpenManager":
                         MmdWorldManagerWindow.Open();
                         break;
-                    case "PerfWindow":
-                        PerfProbe.MeasureWindow();
-                        break;
                     case "Refresh":
                         AssetDatabase.Refresh();
                         break;
                     default:
+                        if (Extra.TryGetValue(command, out var extra))
+                        {
+                            extra(words.Skip(1).ToArray());
+                            break;
+                        }
                         Debug.LogWarning("[MmdWorld.Command] 知らない処理: " + command);
                         break;
                 }

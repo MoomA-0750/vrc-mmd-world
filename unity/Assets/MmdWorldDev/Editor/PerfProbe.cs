@@ -11,12 +11,19 @@ using Debug = UnityEngine.Debug;
 namespace MmdWorld.EditorTools
 {
     /// <summary>
+    /// 開発用（配る土台のパッケージには入れない。Assets/MmdWorldDev にある）。
     /// エディタの重さを測る（組み立て・.vmd の取り込み・マネージャーのウィンドウ）。結果は [MmdWorld.Perf] の行でコンソールに出し、Temp/MmdPerf.txt にも書く。
     /// - batchmode: -executeMethod MmdWorld.EditorTools.PerfProbe.MeasureBatch（ライブラリの処理・.vmd の取り込み直し・組み立て）
     /// - 開いているエディタ: Temp/MmdCommand.txt に PerfWindow（マネージャーの描き直し・題名を打ったとき・ウィンドウに戻ったとき）
     /// </summary>
+    [InitializeOnLoad]
     public static class PerfProbe
     {
+        static PerfProbe()
+        {
+            DevCommands.Extra["PerfWindow"] = _ => MeasureWindow();
+        }
+
         public const string ResultFile = "Temp/MmdPerf.txt";
         static readonly List<string> Lines = new List<string>();
 

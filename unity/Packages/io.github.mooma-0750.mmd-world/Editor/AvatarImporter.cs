@@ -26,7 +26,7 @@ namespace MmdWorld.EditorTools
         const string DescriptorGuid = "67cc4cb7839cd3741b63733d5adf0442";
         // VRCSDK3A.dll の中の VRCAvatarDescriptor（同じ DLL のほかの部品と見分ける）
         const string DescriptorFileId = "542108242";
-        const string ExporterSource = "Assets/MmdWorld/Editor/AvatarExporter~/MmdWorldAvatarExport.cs";
+        const string ExporterSource = MmdWorldVersion.PackageRoot + "/Editor/AvatarExporter~/MmdWorldAvatarExport.cs";
         const string ExporterDir = "Assets/MmdWorldAvatarExport";
 
         public enum Role { Preview, SlotAvatar }
@@ -268,7 +268,8 @@ namespace MmdWorld.EditorTools
             // 書き出し用のスクリプトを一時的に置く
             string dir = Path.Combine(project, ExporterDir, "Editor");
             Directory.CreateDirectory(dir);
-            File.Copy(Path.Combine(ProjectRoot, ExporterSource), Path.Combine(dir, "MmdWorldAvatarExport.cs"), true);
+            // Path.GetFullPath は Packages/ のパスを、パッケージの実際の置き場所に直す
+            File.Copy(Path.GetFullPath(ExporterSource), Path.Combine(dir, "MmdWorldAvatarExport.cs"), true);
 
             var job = new Job
             {

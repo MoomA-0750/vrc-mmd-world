@@ -156,8 +156,8 @@ namespace MmdWorld.EditorTools
             return assets;
         }
 
-        /// <summary>土台（仕組み）として書き出すフォルダ。ギミック（Udon）・エディタの道具・VMD の取り込み。</summary>
-        public static readonly string[] FrameworkFolders = { "Assets/MmdWorld/Scripts", "Assets/MmdWorld/Editor", "Assets/MmdWorld/Vmd/Editor" };
+        /// <summary>土台（仕組み）として書き出すフォルダ。土台のパッケージ（ギミック（Udon）・エディタの道具・VMD の取り込み）を丸ごと。</summary>
+        public static readonly string[] FrameworkFolders = { MmdWorldVersion.PackageRoot };
 
         /// <summary>
         /// 曲・アバター・組み立てでできるもの（シーン・Generated）・設定を抜いた、土台（仕組み）だけを .unitypackage にまとめる（決定 2026-10-14）。

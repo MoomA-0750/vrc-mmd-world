@@ -54,7 +54,7 @@ namespace MmdWorld.EditorTools
 
         const string RootDir = "Assets/MmdWorld";
         const string GeneratedDir = RootDir + "/Generated";
-        const string ScriptsDir = RootDir + "/Scripts";
+        const string ScriptsDir = MmdWorldVersion.PackageRoot + "/Scripts";
         const string StationDir = GeneratedDir + "/Station";
         public const string ScenePath = RootDir + "/Scenes/MmdWorld.unity";
         /// <summary>組み立てが作るものをまとめる親の名前。組み立てのたびに、この親ごと作り直す</summary>

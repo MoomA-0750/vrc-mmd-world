@@ -332,7 +332,7 @@ SPEC.md の未決事項に本人が答えた。どれも作るのはこれから
 
 - スクリプトを変えたあとのコンパイルとドメインの読み直し: コンパイル 17.6 秒・読み直し 10〜21 秒（うち `InitializeOnLoad` 7.6 秒。ほとんどが VRChat の SDK・UdonSharp）。土台のスクリプトに asmdef を付けて分ける手はあるが、U# の部品（`Scripts`）は asmdef にすると U# 用の定義が要り、作る人のワールドに影響するので見送った。Unity の「Enter Play Mode Options」で Play に入るときの読み直しは減らせる（作る人の設定）
 - 表情を重ねたクリップの保存（`.anim` をテキストで書く）が1つ 2.8 秒（WAVEFILE、カーブ 147 本）。複製・カーブを入れるのは数十 ms。使い回すようになったので、表情の .vmd を変えたときだけかかる。減らすなら、クリップを重ねずに、ステーションの Controller に表情だけのレイヤーを足す形（動きが変わるので、確かめが要る）
-- （レビューのあとに分かって直した）自己テストの最後の組み立てで、アバターを置く段が 22.7 秒（画面付きの Unity で 29.6 秒）かかり、取り込みの無い空の `Asset Pipeline Refresh` が約 300 回出ていた。原因は、要らなくなった区切りの Controller（自己テストの 406 個から 1曲の 100 個に減るので 306 個）を `AssetDatabase.DeleteAsset` で1つずつ消していたこと（1つ約 60ms）。この段の計測の区切りに入っていた → `AssetDatabase.DeleteAssets` でまとめて消す
+- （レビューのあとに分かって直した）自己テストの最後の組み立てで、アバターを置く段が 22.7 秒（画面付きの Unity で 29.6 秒）かかり、取り込みの無い空の `Asset Pipeline Refresh` が約 300 回出ていた。原因は、要らなくなった区切りの Controller（自己テストの 406 個から 1曲の 100 個に減るので 306 個）を `AssetDatabase.DeleteAsset` で1つずつ消していたこと（1つ約 60ms）。この段の計測の区切りに入っていた → `AssetDatabase.DeleteAssets` でまとめて消す。同じ自己テストで、この段は 22.7 秒 → 3.75 秒（306 個を消すのを含む）。直したあとも自己テスト（足した確かめを含む）・EditMode のテスト 21 件が通った。画面付きの Unity で自己テストを流したとき、U# の遅れて動く後始末（`UdonSharpEditorUtility.RunBehaviourSetup`）が、続けての組み立てで消えた UdonBehaviour を触る MissingReferenceException が1回出た（自己テストで何度も組み立て直すときだけ。害は見ていない）
 - アバターの取り込み: アバターのプロジェクトを batchmode で開いて書き出すのに数分かかる（そのプロジェクトの Unity の起動とベイク）。写したテクスチャは、ワールドの側で取り込み直しになる（Chocolat 系で 232 枚。Crunch 圧縮が 15 枚、96MB の PNG が1枚）。Crunch を切れば取り込みは速くなるが、ワールドの大きさ（Android の上限）が増えるので変えていない
 - `PerfProbe` は Inspector の重さも測る。測った範囲（DanceSystem・設定・曲を選ぶ）では Inspector は 1ms 前後で、重いものは見つからなかった。ただ、本人の画面では Inspector のタブが VRChat SDK のパネルの後ろにあり、前に出して測れたかは確かめきれていない
 

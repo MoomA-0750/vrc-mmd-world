@@ -91,27 +91,35 @@ namespace MmdWorld.EditorTools
                 }
         }
 
-        /// <summary>シーンの DanceSystem・設定・曲を選んだときの、Inspector を描く重さ。</summary>
-        static void MeasureInspector()
+        /// <summary>
+        /// 開いている全部のウィンドウ（Scene・Game・Inspector・VRChat SDK など）を1回描く時間。どれが重いかを見る。
+        /// 何も選ばないときと、シーンの DanceSystem・設定・曲を選んだとき（Inspector に出る）で測る。後ろに隠れたタブは描かれないので、Inspector は前に出してから測り、最後に元のタブへ戻す。
+        /// </summary>
+        static void MeasureAllWindows()
         {
             const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-            var inspectorType = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
             var repaintNow = typeof(EditorWindow).GetMethod("RepaintImmediately", any);
-            var inspectors = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().ToList();
-            if (inspectors.Count == 0) { Report("Inspector が開いていない"); return; }
+            var windows = Resources.FindObjectsOfTypeAll<EditorWindow>().Where(w => w != null && w.GetType() != typeof(MmdWorldManagerWindow)).ToList();
+            var inspectorType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.InspectorWindow");
+            var focused = EditorWindow.focusedWindow;
+            var inspector = windows.FirstOrDefault(w => w.GetType() == inspectorType);
+            if (inspector != null) inspector.Focus();
             var targets = new List<(string name, UnityEngine.Object obj)>
             {
+                ("何も選ばない", null),
                 ("DanceSystem", UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).Select(d => d.gameObject).FirstOrDefault()),
                 ("設定", MmdWorldSettings.LoadOrCreate()),
                 ("曲", MmdWorldLibrary.Songs().FirstOrDefault()),
             };
-            foreach (var (name, obj) in targets.Where(t => t.obj != null))
+            foreach (var (name, obj) in targets)
             {
                 Selection.activeObject = obj;
-                foreach (var w in inspectors) repaintNow.Invoke(w, null);
-                Report($"Inspector（{name} を選ぶ） 描き直し {Time(() => { foreach (var w in inspectors) repaintNow.Invoke(w, null); }, 10):F1}ms");
+                foreach (var w in windows) repaintNow.Invoke(w, null);
+                var times = windows.Select(w => (w, ms: Time(() => repaintNow.Invoke(w, null), 5))).OrderByDescending(x => x.ms).ToList();
+                Report($"全ウィンドウを描く（{name}） 計 {times.Sum(x => x.ms):F1}ms: " + string.Join("、", times.Where(x => x.ms >= 0.5).Select(x => $"{x.w.GetType().Name}「{x.w.titleContent.text}」 {x.ms:F1}ms")));
             }
             Selection.activeObject = null;
+            if (focused != null) focused.Focus();
         }
 
         /// <summary>表情を重ねたクリップを作る各段（WorldBuilder.WithFace と同じ手順）。曲の1つ目のモーションを、体にも表情にも使う。</summary>
@@ -157,13 +165,17 @@ namespace MmdWorld.EditorTools
                 if (song != null)
                 {
                     string title = song.title;
-                    Report($"題名を1文字打ったとき {Time(() => { song.title += "x"; EditorUtility.SetDirty(song); AssetDatabase.SaveAssets(); Call("OnProjectChange"); Draw(); }, 5):F1}ms");
+                    // OnGUI が1文字ごとにすること: 直す前は保存して Project が変わった知らせで数え直す。直したあとは保存を待つ（SaveSoon）だけ
+                    var saveSoon = type.GetMethod("SaveSoon", any);
+                    Action perKey = saveSoon != null ? () => saveSoon.Invoke(window, null) : () => { AssetDatabase.SaveAssets(); Call("OnProjectChange"); };
+                    Report($"題名を1文字打ったとき {Time(() => { song.title += "x"; EditorUtility.SetDirty(song); perKey(); Draw(); }, 10):F1}ms（{(saveSoon != null ? "保存は打ち終わってから" : "1文字ごとに保存")}）");
+                    Call("SaveNow");
                     song.title = title;
                     EditorUtility.SetDirty(song);
                     AssetDatabase.SaveAssets();
                 }
                 window.Close();
-                MeasureInspector();
+                MeasureAllWindows();
             }
             catch (Exception e)
             {

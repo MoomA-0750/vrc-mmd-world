@@ -3,6 +3,22 @@
 土台（`Assets/MmdWorld` の `Scripts`・`Editor`・`Vmd/Editor`）の版ごとの変更と、作ったワールドを新しい版へ上げるときの「更新のしかた」。
 新しい版を入れる手順は README の「土台を新しくする」。今の版から新しい版までの「更新のしかた」を、古い順に全部行う。
 
+## 1.0.0（2026-12-01）
+
+更新のしかた（0.x から。作る人の手作業が要る）:
+
+- 土台の置き場所が `Assets/MmdWorld` の `Scripts`・`Editor`・`Vmd/Editor` から、パッケージ `Packages/io.github.mooma-0750.mmd-world` に変わった。曲（`Assets/MmdWorld/Songs`）・設定（`Assets/MmdWorld/Settings.asset`）・組み立てでできるもの（`Generated`・シーン）・アバター（`Assets/LocalOnly`）はそのまま使える（ファイルの GUID は変えていないので、シーン・設定・曲の参照は切れない）
+- VCC（または ALCOM）で入れる: VPM のリポジトリを足して「MMD World」を入れる。前の置き場所の土台は、入れるときに VCC が消す（`legacyFolders`）
+- .unitypackage で入れる: **先に** `Assets/MmdWorld/Scripts`・`Assets/MmdWorld/Editor`・`Assets/MmdWorld/Vmd/Editor` を消してから、この版の .unitypackage を Import する（消さずに Import すると、同じ GUID のファイルが前の置き場所に残り、コンパイルできないことがある）。消し忘れたら、マネージャーに赤い知らせと「前の置き場所の土台を消す」ボタンが出るので、押したあとにもう一度 Import する
+- どちらも、入れたあとにマネージャーの案内に従って組み立て直す
+
+主な変更:
+
+- 土台を VPM（VCC のパッケージ）でも配れる形にした。U# の部品は asmdef（`MmdWorld.Runtime`、U# 用の定義 `MmdWorld.Runtime.USharp`）、エディタの道具は `MmdWorld.Editor` に分かれた。要るもの（VRChat SDK - Worlds 3.10.5 以上）は package.json に書いてある
+- .unitypackage も、同じパッケージの中身を `Packages/io.github.mooma-0750.mmd-world` に入れる形になった
+- 前の版の .unitypackage には、アバターの取り込みで使う書き出し用のスクリプト（`Editor/AvatarExporter~`）が入っていなかった（Unity は名前が `~` で終わるフォルダを書き出さない）。`Editor/AvatarExporter/MmdWorldAvatarExport.cs.txt` に置き直して、入るようにした
+- エディタの重さを測る `PerfProbe` は開発用として配る土台から外した
+
 ## 0.2.1（2026-12-01）
 
 更新のしかた: 組み立て直すだけ（土台に `Editor/PerfProbe.cs` が増えた）。

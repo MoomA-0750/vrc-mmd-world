@@ -1,0 +1,7 @@
+{
+  "name": "MMD World (MoomA)",
+  "id": "io.github.mooma-0750.vpm",
+  "url": "https://mooma-0750.github.io/vrc-mmd-world/index.json",
+  "author": "MoomA",
+  "zipUrl": "https://github.com/MoomA-0750/vrc-mmd-world/releases/download/v{version}/{name}-{version}.zip"
+}

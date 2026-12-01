@@ -187,6 +187,25 @@ namespace MmdWorld.EditorTools
             return assets;
         }
 
+        /// <summary>batchmode で土台を書き出す: -executeMethod MmdWorld.EditorTools.MmdWorldExport.ExportFrameworkFromCommandLine -mmdOut 書き出し先.unitypackage</summary>
+        public static void ExportFrameworkFromCommandLine()
+        {
+            try
+            {
+                var args = Environment.GetCommandLineArgs();
+                int i = Array.IndexOf(args, "-mmdOut");
+                if (i < 0 || i + 1 >= args.Length) throw new ArgumentException("-mmdOut 書き出し先 を渡してください");
+                var assets = ExportFramework(args[i + 1]);
+                Debug.Log($"[MmdWorld] 土台 {MmdWorldVersion.Version} の {assets.Count} ファイルを書き出した: {args[i + 1]}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
+
         [MenuItem("MMD World/土台を書き出す（.unitypackage）", priority = 20)]
         static void ExportFrameworkMenu()
         {

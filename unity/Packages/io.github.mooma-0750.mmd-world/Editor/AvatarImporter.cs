@@ -13,7 +13,7 @@ namespace MmdWorld.EditorTools
     /// <summary>
     /// PC のアバターのプロジェクト（VRChat のアバター用に改変したもの）から、アバターをお手本・枠のアバターとして取り込む。
     /// 1. アバターのプロジェクトのシーン・prefab から、VRC Avatar Descriptor の付いたアバターを探す（ファイルを読むだけ）
-    /// 2. そのプロジェクトをバッチモードの Unity で開き、AvatarExporter~/MmdWorldAvatarExport.cs を一時的に置いて動かす。
+    /// 2. そのプロジェクトをバッチモードの Unity で開き、AvatarExporter/MmdWorldAvatarExport.cs.txt を .cs にして一時的に置いて動かす（このワールドではコンパイルしない。.unitypackage にも入るよう、~ の付いた隠しフォルダには置かない）。
     ///    NDMF の手動ベイクで Modular Avatar などを適用した完成形を作り、ワールドで使えない部品を外して prefab にし、使うファイルを manifest.json に書く
     /// 3. 使うファイルを GUID ごと Assets/LocalOnly/Avatars/&lt;名前&gt;/ に写す（ワールドに同じ GUID があれば写さない）。
     ///    パッケージ（lilToon など）のうち見た目に要るものは、フォルダごと Assets/LocalOnly/Avatars/_Packages/ に写す（VRChat の SDK・ツールのパッケージは入れない）
@@ -26,7 +26,7 @@ namespace MmdWorld.EditorTools
         const string DescriptorGuid = "67cc4cb7839cd3741b63733d5adf0442";
         // VRCSDK3A.dll の中の VRCAvatarDescriptor（同じ DLL のほかの部品と見分ける）
         const string DescriptorFileId = "542108242";
-        const string ExporterSource = MmdWorldVersion.PackageRoot + "/Editor/AvatarExporter~/MmdWorldAvatarExport.cs";
+        const string ExporterSource = MmdWorldVersion.PackageRoot + "/Editor/AvatarExporter/MmdWorldAvatarExport.cs.txt";
         const string ExporterDir = "Assets/MmdWorldAvatarExport";
 
         public enum Role { Preview, SlotAvatar }

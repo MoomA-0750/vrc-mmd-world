@@ -4,7 +4,11 @@
     "references": [
         "MmdWorld.Editor",
         "MmdWorld.Runtime",
-        "MmdWorld.Vmd.Editor"
+        "MmdWorld.Vmd.Editor",
+        "UdonSharp.Runtime",
+        "VRC.Udon",
+        "VRC.SDKBase",
+        "VRC.SDK3"
     ],
     "includePlatforms": [
         "Editor"

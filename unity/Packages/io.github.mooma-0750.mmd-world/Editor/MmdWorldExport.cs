@@ -172,7 +172,9 @@ namespace MmdWorld.EditorTools
                 .Distinct()
                 .OrderBy(p => p)
                 .ToList();
-            // この版の土台のファイルの一覧を一緒に入れる（Import した側で、前の版から残ったファイルを見分ける）。開発用のリポジトリには残さない
+            // この版の土台のファイルの一覧を一緒に入れる（Import した側で、前の版から残ったファイルを見分ける）。開発用のリポジトリには残さない。
+            // .unitypackage で入れた土台には、入れた版の一覧がある。書き出したあとはそれに戻す（消すと、次の更新で前の版のファイルを見分けられない）
+            var backup = MmdWorldVersion.BackupManifest();
             MmdWorldVersion.WriteManifest(MmdWorldVersion.ManifestPath, assets.Where(p => !AssetDatabase.IsValidFolder(p)));
             AssetDatabase.ImportAsset(MmdWorldVersion.ManifestPath);
             try
@@ -182,7 +184,7 @@ namespace MmdWorld.EditorTools
             }
             finally
             {
-                AssetDatabase.DeleteAsset(MmdWorldVersion.ManifestPath);
+                MmdWorldVersion.RestoreManifest(backup);
             }
             return assets;
         }

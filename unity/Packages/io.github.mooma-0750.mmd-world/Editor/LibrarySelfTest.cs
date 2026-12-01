@@ -477,7 +477,8 @@ namespace MmdWorld.EditorTools
             }
 
             // 前の版から残ったファイル: 一覧に無い土台のファイルを見分けて消す。一覧が無ければ（開発用のリポジトリ）何も出さない
-            check(MmdWorldVersion.StaleFiles().Count == 0, "土台のファイルの一覧が無ければ、古いファイルは無いとみなす");
+            var manifestBackup = MmdWorldVersion.BackupManifest();
+            if (manifestBackup == null) check(MmdWorldVersion.StaleFiles().Count == 0, "土台のファイルの一覧が無ければ、古いファイルは無いとみなす");
             const string stalePath = MmdWorldVersion.PackageRoot + "/Editor/SelfTestStale.txt";
             try
             {
@@ -492,30 +493,39 @@ namespace MmdWorld.EditorTools
             finally
             {
                 AssetDatabase.DeleteAsset(stalePath);
-                AssetDatabase.DeleteAsset(MmdWorldVersion.ManifestPath);
+                MmdWorldVersion.RestoreManifest(manifestBackup);
             }
             check(UnityEngine.Object.FindObjectsOfType<VRC.Core.PipelineManager>(true).All(p => p.blueprintId == (savedId ?? "")), "確かめのあと、ワールド ID を元に戻す");
-            check(!File.Exists(MmdWorldVersion.ManifestPath) && !File.Exists(MmdWorldVersion.ManifestPath + ".meta"), "確かめのあと、一覧は残さない");
+            check(manifestBackup == null ? !File.Exists(MmdWorldVersion.ManifestPath) && !File.Exists(MmdWorldVersion.ManifestPath + ".meta")
+                                         : File.ReadAllText(MmdWorldVersion.ManifestPath) == manifestBackup[0], "確かめのあと、一覧を元に戻す（無かったら残さない）");
 
-            // 0.x の置き場所（Assets/MmdWorld/Scripts など）に残った土台を見つけて消す
-            const string legacyDir = "Assets/MmdWorld/Vmd/Editor";
-            bool hadLegacy = AssetDatabase.IsValidFolder(legacyDir);
-            check(!hadLegacy && MmdWorldVersion.LegacyFoldersPresent().Count == 0, "開発用のプロジェクトには、前の置き場所の土台が無い: " + string.Join(", ", MmdWorldVersion.LegacyFoldersPresent()));
-            if (!hadLegacy)
+            // 0.x の置き場所（Assets/MmdWorld/Scripts など）に残った土台のファイルを見つけて、それだけを消す（作る人が置いたファイルは残す）。
+            // 前の置き場所に本物が残っていたり、Assets/MmdWorld/Editor が既にあったりするプロジェクトでは、作る人のものを壊さないよう試さない
+            const string legacyDir = "Assets/MmdWorld/Editor";
+            const string legacyFile = legacyDir + "/FrameworkManifest.txt"; // 0.x の .unitypackage に入っていた一覧（コンパイルされないので試しに置ける）
+            const string ownFile = legacyDir + "/SelfTestOwnFile.txt";
+            var legacyBefore = MmdWorldVersion.LegacyFilesPresent();
+            check(legacyBefore.Count == 0, "開発用のプロジェクトには、前の置き場所の土台が無い: " + string.Join(", ", legacyBefore));
+            if (legacyBefore.Count == 0 && !Directory.Exists(legacyDir))
             {
                 try
                 {
                     Directory.CreateDirectory(legacyDir);
-                    File.WriteAllText(legacyDir + "/SelfTestLegacy.txt", "前の置き場所の土台のファイルの代わり");
+                    File.WriteAllText(legacyFile, "version 0.2.1");
+                    File.WriteAllText(ownFile, "作る人が置いたファイルの代わり");
                     AssetDatabase.Refresh();
-                    check(MmdWorldVersion.LegacyFoldersPresent().SequenceEqual(new[] { legacyDir }), "前の置き場所に残った土台を見つける");
-                    check(MmdWorldVersion.DeleteLegacyFolders() == 1 && !AssetDatabase.IsValidFolder(legacyDir) && AssetDatabase.IsValidFolder(MmdWorldVersion.PackageRoot + "/Vmd/Editor"),
-                          "前の置き場所の土台だけを消し、パッケージの土台は消さない");
+                    check(MmdWorldVersion.LegacyFilesPresent().SequenceEqual(new[] { legacyFile }), "前の置き場所に残った土台のファイルを見つける（作る人のファイルは数えない）");
+                    check(MmdWorldVersion.DeleteLegacyFiles() == 1 && !File.Exists(legacyFile) && File.Exists(ownFile) && AssetDatabase.IsValidFolder(legacyDir),
+                          "前の置き場所の土台のファイルだけを消し、作る人のファイルとそのフォルダは残す");
+                    File.WriteAllText(legacyFile, "version 0.2.1");
+                    AssetDatabase.DeleteAsset(ownFile);
+                    AssetDatabase.Refresh();
+                    check(MmdWorldVersion.DeleteLegacyFiles() == 1 && !AssetDatabase.IsValidFolder(legacyDir) && AssetDatabase.IsValidFolder(MmdWorldVersion.PackageRoot + "/Editor"),
+                          "土台のファイルを消して空になった前の置き場所のフォルダは消す。パッケージの土台は消さない");
                 }
                 finally
                 {
                     if (AssetDatabase.IsValidFolder(legacyDir)) AssetDatabase.DeleteAsset(legacyDir);
-                    if (AssetDatabase.IsValidFolder("Assets/MmdWorld/Vmd") && AssetDatabase.FindAssets("", new[] { "Assets/MmdWorld/Vmd" }).Length == 0) AssetDatabase.DeleteAsset("Assets/MmdWorld/Vmd");
                 }
             }
 

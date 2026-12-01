@@ -56,9 +56,10 @@ def check_versions():
     m2 = re.search(r'public const string PackageName = "([^"]+)"', VERSION_CS.read_text(encoding="utf-8"))
     if not m2 or m2.group(1) != PACKAGE_NAME:
         fail("MmdWorldVersion.PackageName が package.json の name と違う")
-    h = re.search(r"^## (\d+\.\d+\.\d+)", CHANGELOG.read_text(encoding="utf-8"), re.M)
+    h = re.search(r"^## (.*)$", CHANGELOG.read_text(encoding="utf-8"), re.M)
+    h = re.match(r"(\d+\.\d+\.\d+)", h.group(1)) if h else None
     if not h:
-        fail("CHANGELOG.md に版の見出し（## 版）が無い")
+        fail("CHANGELOG.md の最初の見出し（## ）が版で始まっていない")
     found = {"package.json": version, "MmdWorldVersion.Version": m.group(1), "CHANGELOG.md の先頭": h.group(1)}
     if len(set(found.values())) != 1:
         fail("版がそろっていない: " + "、".join(f"{k} {v}" for k, v in found.items()))
@@ -121,9 +122,6 @@ def build_unitypackage(files, version, path):
     for rel in files:
         if not rel.endswith(".meta") and not is_hidden(rel) and rel not in metas:
             fail(f"{rel} に .meta が無い")
-    # パッケージのフォルダ自身
-    root_meta = ("fileFormatVersion: 2\nguid: %s\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n"
-                 "  assetBundleName: \n  assetBundleVariant: \n")
     # この版の土台のファイルの一覧（MmdWorldVersion.WriteManifest と同じ形）。Import した側で前の版から残ったファイルを見分ける
     manifest = "\n".join([f"version {version}"] + sorted(asset_files)) + "\n"
     manifest_meta = ("fileFormatVersion: 2\nguid: %s\nTextScriptImporter:\n  externalObjects: {}\n  userData: \n"
@@ -176,12 +174,19 @@ def main():
     b.add_argument("--out", default=str(REPO / "out" / "vpm"))
     b.add_argument("--merge", help="前の index.json（前の版を一覧に残す）")
     b.add_argument("--zip-url", help="zip を置く URL（省くと source.json の zipUrl から作る）")
+    b.add_argument("--allow-dirty", action="store_true", help="パッケージに commit していない変更があっても作る（試しだけ。配るものには使わない）")
     a = ap.parse_args()
 
     version = check_versions()
     if a.cmd == "check":
         print(f"版はそろっている: {version}")
         return
+    # 中身は作業ツリーから読むので、commit していない変更（U# がプログラムのアセットを書き換えたものなど）が混ざると、
+    # 同じ commit から作っても CI と中身が違ってしまう
+    dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", str(PACKAGE_DIR.relative_to(REPO))],
+                           check=True, capture_output=True, text=True).stdout.strip()
+    if dirty and not a.allow_dirty:
+        fail("パッケージに commit していない変更がある（--allow-dirty で試しには作れる）:\n" + dirty)
     pkg = package_json()
     files = tracked_files()
     for rel in files:

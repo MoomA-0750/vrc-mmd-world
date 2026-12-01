@@ -1,7 +1,8 @@
 # 土台を公開する（VPM の zip と .unitypackage を GitHub Release に置き、VPM のリポジトリの一覧 index.json を GitHub Pages に置く）。
 # 外に出る操作なので、push では動かさない。Actions の画面か `gh workflow run release-vpm.yml` で手で動かしたときだけ動く。
 # 前もって: リポジトリの Settings → Pages の Source を「GitHub Actions」にする。
-# 版は package.json の version（MmdWorldVersion.Version・CHANGELOG.md の先頭とそろっていなければ止まる）。同じ版の Release が既にあれば止まる。
+# 版は package.json の version（MmdWorldVersion.Version・CHANGELOG.md の先頭とそろっていなければ止まる）。同じ版の Release が既にあれば止まる
+# （途中で落ちて下書きの Release が残ったら、それを消してから動かし直す）。
 name: release-vpm
 
 on:
@@ -18,6 +19,8 @@ concurrency:
 
 jobs:
   release:
+    # Pages の環境は既定で main からしか公開できない。ほかの枝から動かすと Release だけが残るので、main に限る
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -42,14 +45,19 @@ jobs:
       - name: 前の一覧を取ってきて、今の版を足して作る
         run: |
           url=$(python3 -c 'import json;print(json.load(open("tools/vpm/source.json"))["url"])')
-          if curl -fsSL "$url" -o previous-index.json; then
+          # 404 のときだけ最初の公開とみなす。ほかの失敗（5xx・つながらない）で進めると、前の版が一覧から消えるので止める
+          code=$(curl -sSL -o previous-index.json -w '%{http_code}' "$url" || echo "000")
+          if [ "$code" = "200" ]; then
             python3 tools/vpm/build.py build --out site --merge previous-index.json
-          else
+          elif [ "$code" = "404" ]; then
             echo "前の一覧が無い（最初の公開）"
             python3 tools/vpm/build.py build --out site
+          else
+            echo "前の一覧を取れなかった（HTTP $code）。前の版が一覧から消えないよう止める" >&2; exit 1
           fi
 
-      - name: Release を作る
+      # 先に下書きで作り、Pages に置けたら公開にする（Pages で落ちたとき、公開済みの Release だけが残って同じ版で動かし直せなくなるのを避ける）
+      - name: Release を下書きで作る
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -61,7 +69,7 @@ jobs:
           print(m.group(1).strip() if m else "")
           PY
           )
-          gh release create "v$v" --title "MMD World $v" --notes "$notes" \
+          gh release create "v$v" --draft --target "$GITHUB_SHA" --title "MMD World $v" --notes "$notes" \
             "site/io.github.mooma-0750.mmd-world-$v.zip" \
             "site/io.github.mooma-0750.mmd-world-$v.unitypackage"
 
@@ -81,3 +89,8 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@v4
+
+      - name: Release を公開にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "v${{ steps.version.outputs.version }}" --draft=false

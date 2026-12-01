@@ -31,21 +31,83 @@ namespace MmdWorld.EditorTools
         public const string ManifestPath = PackageRoot + "/FrameworkManifest.txt";
 
         /// <summary>
-        /// 0.x の土台を置いていた場所（Assets の下）。1.0.0 から土台はパッケージ（PackageRoot）にある。ここが残っていると、同じ GUID のファイルが2か所に分かれ、コンパイルできない。
-        /// VCC で入れると package.json の legacyFolders で消える。.unitypackage で入れた人には、マネージャーが知らせて消すボタンを出す
+        /// 0.x の土台のファイル（Assets の下。0.1.0〜0.2.1 で一度でも土台に入れたもの）。1.0.0 から土台はパッケージ（PackageRoot）にあり、
+        /// これが残っていると、同じ GUID のファイルが2か所に分かれてコンパイルできないことがある。
+        /// VCC で入れると package.json の legacyFiles（同じ一覧）で消える。.unitypackage で入れた人には、マネージャーが知らせて消すボタンを出す。
+        /// フォルダごとではなく、土台のファイルだけを見る（1.0.0 から Assets/MmdWorld は作る人の場所で、作る人が Assets/MmdWorld/Editor などに自分のファイルを置いてもよい）
         /// </summary>
-        public static readonly string[] LegacyFolders = { "Assets/MmdWorld/Scripts", "Assets/MmdWorld/Editor", "Assets/MmdWorld/Vmd/Editor" };
-
-        /// <summary>前の置き場所に残っている土台のフォルダ。</summary>
-        public static List<string> LegacyFoldersPresent() => LegacyFolders.Where(AssetDatabase.IsValidFolder).ToList();
-
-        /// <summary>前の置き場所の土台のフォルダを消す。消した数を返す。</summary>
-        public static int DeleteLegacyFolders()
+        public static readonly string[] LegacyFiles =
         {
-            var present = LegacyFoldersPresent();
+            "Assets/MmdWorld/Editor/AudioOffsetWindow.cs",
+            "Assets/MmdWorld/Editor/AvatarExporter~/MmdWorldAvatarExport.cs",
+            "Assets/MmdWorld/Editor/AvatarImporter.cs",
+            "Assets/MmdWorld/Editor/DanceSong.cs",
+            "Assets/MmdWorld/Editor/DevCommands.cs",
+            "Assets/MmdWorld/Editor/FrameworkManifest.txt",
+            "Assets/MmdWorld/Editor/LibrarySelfTest.cs",
+            "Assets/MmdWorld/Editor/LocalOnlyModelImport.cs",
+            "Assets/MmdWorld/Editor/MannequinBuilder.cs",
+            "Assets/MmdWorld/Editor/MmdWorldExport.cs",
+            "Assets/MmdWorld/Editor/MmdWorldLibrary.cs",
+            "Assets/MmdWorld/Editor/MmdWorldManagerWindow.cs",
+            "Assets/MmdWorld/Editor/MmdWorldSettings.cs",
+            "Assets/MmdWorld/Editor/MmdWorldVersion.cs",
+            "Assets/MmdWorld/Editor/PerfProbe.cs",
+            "Assets/MmdWorld/Editor/PlayModeCheck.cs",
+            "Assets/MmdWorld/Editor/WorldBuilder.cs",
+            "Assets/MmdWorld/Scripts/DanceButton.asset",
+            "Assets/MmdWorld/Scripts/DanceButton.cs",
+            "Assets/MmdWorld/Scripts/DancePermissions.asset",
+            "Assets/MmdWorld/Scripts/DancePermissions.cs",
+            "Assets/MmdWorld/Scripts/DanceSeekBar.asset",
+            "Assets/MmdWorld/Scripts/DanceSeekBar.cs",
+            "Assets/MmdWorld/Scripts/DanceSlot.asset",
+            "Assets/MmdWorld/Scripts/DanceSlot.cs",
+            "Assets/MmdWorld/Scripts/DanceStation.asset",
+            "Assets/MmdWorld/Scripts/DanceStation.cs",
+            "Assets/MmdWorld/Scripts/DanceSystem.asset",
+            "Assets/MmdWorld/Scripts/DanceSystem.cs",
+            "Assets/MmdWorld/Scripts/DanceTablet.asset",
+            "Assets/MmdWorld/Scripts/DanceTablet.cs",
+            "Assets/MmdWorld/Vmd/Editor/MmdHumanoidRig.cs",
+            "Assets/MmdWorld/Vmd/Editor/MmdPoseSolver.cs",
+            "Assets/MmdWorld/Vmd/Editor/MmdSkeleton.cs",
+            "Assets/MmdWorld/Vmd/Editor/MmdWorld.Vmd.Editor.asmdef",
+            "Assets/MmdWorld/Vmd/Editor/SegmentStates.cs",
+            "Assets/MmdWorld/Vmd/Editor/VmdHumanoidBaker.cs",
+            "Assets/MmdWorld/Vmd/Editor/VmdImporter.cs",
+            "Assets/MmdWorld/Vmd/Editor/VmdMotion.cs",
+            "Assets/MmdWorld/Vmd/Editor/VmdReader.cs",
+            "Assets/MmdWorld/Vmd/Editor/VmdTrajectory.cs"
+        };
+
+        /// <summary>0.x の土台のフォルダ。中の土台のファイルを消して空になったら、フォルダも消す。</summary>
+        static readonly string[] LegacyFolders = { "Assets/MmdWorld/Editor/AvatarExporter~", "Assets/MmdWorld/Vmd/Editor", "Assets/MmdWorld/Scripts", "Assets/MmdWorld/Editor" };
+
+        /// <summary>前の置き場所に残っている 0.x の土台のファイル。</summary>
+        public static List<string> LegacyFilesPresent() => LegacyFiles.Where(File.Exists).ToList();
+
+        /// <summary>前の置き場所に残っている 0.x の土台のファイルを消し、それで空になったフォルダも消す。消したファイルの数を返す。作る人のファイルは消さない。</summary>
+        public static int DeleteLegacyFiles()
+        {
+            var present = LegacyFilesPresent();
+            // ~ の付いたフォルダは AssetDatabase が扱わないので、ファイルとして消す
+            var hidden = present.Where(p => p.Contains("~/")).ToList();
+            foreach (var p in hidden)
+            {
+                File.Delete(p);
+                if (File.Exists(p + ".meta")) File.Delete(p + ".meta");
+            }
+            var assets = present.Except(hidden).ToArray();
             var failed = new List<string>();
-            AssetDatabase.DeleteAssets(present.ToArray(), failed);
-            foreach (var p in present.Except(failed)) Debug.Log("[MmdWorld] 前の置き場所の土台を消す: " + p);
+            if (assets.Length > 0) AssetDatabase.DeleteAssets(assets, failed);
+            foreach (var p in present.Except(failed)) Debug.Log("[MmdWorld] 前の置き場所の土台のファイルを消す: " + p);
+            foreach (var dir in LegacyFolders)
+            {
+                if (!Directory.Exists(dir) || Directory.EnumerateFileSystemEntries(dir).Any()) continue;
+                if (dir.Contains("~")) Directory.Delete(dir);
+                else AssetDatabase.DeleteAsset(dir);
+            }
             return present.Count - failed.Count;
         }
 
@@ -70,6 +132,26 @@ namespace MmdWorld.EditorTools
         }
 
         const string ManifestGuid = "6d6d64776f726c646d616e6966657374";
+
+        /// <summary>今ある一覧（.unitypackage で入れた土台の一覧）を、書き出しや自己テストで上書きする前に写しておく。無ければ null。</summary>
+        public static string[] BackupManifest()
+        {
+            if (!File.Exists(ManifestPath)) return null;
+            return new[] { File.ReadAllText(ManifestPath), File.Exists(ManifestPath + ".meta") ? File.ReadAllText(ManifestPath + ".meta") : null };
+        }
+
+        /// <summary>BackupManifest で写した一覧に戻す（写しが null なら、一覧を消す）。</summary>
+        public static void RestoreManifest(string[] backup)
+        {
+            if (backup == null)
+            {
+                AssetDatabase.DeleteAsset(ManifestPath);
+                return;
+            }
+            File.WriteAllText(ManifestPath, backup[0]);
+            if (backup[1] != null) File.WriteAllText(ManifestPath + ".meta", backup[1]);
+            AssetDatabase.ImportAsset(ManifestPath);
+        }
 
         /// <summary>一覧の版（一覧が無ければ null）。</summary>
         public static string ManifestVersion()

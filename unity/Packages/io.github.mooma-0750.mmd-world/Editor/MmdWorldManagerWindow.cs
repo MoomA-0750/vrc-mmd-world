@@ -86,7 +86,7 @@ namespace MmdWorld.EditorTools
 
         void Rebuild()
         {
-            var v = new View { settings = MmdWorldSettings.LoadOrCreate(), songs = MmdWorldLibrary.Songs(), stale = MmdWorldVersion.StaleFiles(), legacy = MmdWorldVersion.LegacyFoldersPresent() };
+            var v = new View { settings = MmdWorldSettings.LoadOrCreate(), songs = MmdWorldLibrary.Songs(), stale = MmdWorldVersion.StaleFiles(), legacy = MmdWorldVersion.LegacyFilesPresent() };
             v.androidMB = MmdWorldLibrary.AndroidAudioMegabytes(v.songs);
             foreach (var song in v.songs)
             {
@@ -143,11 +143,11 @@ namespace MmdWorld.EditorTools
             var legacy = _view.legacy;
             if (legacy.Count > 0)
             {
-                EditorGUILayout.HelpBox("前の版（0.x）の土台が、前の置き場所に残っています。1.0.0 から土台はパッケージ（" + MmdWorldVersion.PackageRoot + "）にあり、残っているとコンパイルできないことがあります。\n" +
-                                        string.Join("\n", legacy) + "\n消したあと、.unitypackage で入れた人は、この版の .unitypackage をもう一度 Import してください（曲・設定・シーンは消えません）。", MessageType.Error);
-                if (GUILayout.Button("前の置き場所の土台を消す"))
+                EditorGUILayout.HelpBox($"前の版（0.x）の土台のファイルが、前の置き場所に {legacy.Count} 個残っています。1.0.0 から土台はパッケージ（" + MmdWorldVersion.PackageRoot + "）にあり、残っているとコンパイルできないことがあります。\n" +
+                                        string.Join("\n", legacy.Take(8)) + (legacy.Count > 8 ? "\n…" : "") + "\n消したあと、.unitypackage で入れた人は、この版の .unitypackage をもう一度 Import してください（曲・設定・シーンは消えません）。", MessageType.Error);
+                if (GUILayout.Button("前の置き場所の土台を消す（土台のファイルだけ。自分で置いたファイルは残る）"))
                 {
-                    Show($"{MmdWorldVersion.DeleteLegacyFolders()} 個のフォルダを消しました", MessageType.Info);
+                    Show($"{MmdWorldVersion.DeleteLegacyFiles()} 個消しました", MessageType.Info);
                     MarkDirty();
                 }
             }

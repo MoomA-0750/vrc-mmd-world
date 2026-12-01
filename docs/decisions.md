@@ -355,7 +355,7 @@ SPEC.md の未決事項に本人が答えた。どれも作るのはこれから
   - 土台を `unity/Packages/io.github.mooma-0750.mmd-world` へ `git mv` で移した（embedded のパッケージ）。`.meta` の GUID を変えないので、シーン・`Settings.asset`・曲・U# のプログラムのアセットからの参照は切れない。作る人のもの（`Songs`・`Settings.asset`・`Generated`・シーン）は `Assets/MmdWorld` に残した。パッケージの名前は GitHub のアカウントから `io.github.mooma-0750.mmd-world`（VPM の名前は逆ドメインが通例。変えるなら公開の前に。公開後は変えられない）
   - VPM のパッケージのスクリプトは asmdef が要る（パッケージの中の asmdef の無いスクリプトは、作る人のプロジェクトの Assembly-CSharp と混ざるか、コンパイルされない）。U# の部品は asmdef に入れると、U# 用の定義（`UdonSharpAssemblyDefinition`。`sourceAssembly` に asmdef を指す）が要る。VRChat SDK の見本（`Samples/VRCQualitySettings/Scripts`）と同じ形で、`MmdWorld.Runtime.asmdef` と `MmdWorld.Runtime.USharp.asset` を置いた。エディタは `MmdWorld.Editor`、VMD は前からの `MmdWorld.Vmd.Editor`
   - 2026-12-01 の重さの直しのとき「asmdef にすると作る人のワールドに影響する」として見送ったのは、0.x の作る人のプロジェクトでスクリプトのアセンブリが変わるため。移すときに作る人の手作業（前の置き場所を消す）が要るので、どうせ major を上げるこの版でまとめて行った
-  - 0.x からの移り方: VCC は package.json の `legacyFolders` に書いたフォルダ（`Assets\MmdWorld\Scripts` など）を入れるときに消す。GUID は書かなかった（書くと、VCC が同じ GUID のフォルダを探して、移したあとのパッケージのフォルダを前の置き場所と見なすおそれがある）。.unitypackage の人は前の置き場所を先に消す（Import は同じ GUID のファイルを前の場所のまま上書きするので、消さずに入れると前の場所と新しい場所に分かれる）。マネージャーが前の置き場所を見つけて赤く知らせ、消すボタンを出す
+  - 0.x からの移り方: VCC は package.json の `legacyFiles` に書いた 0.x の土台のファイル（0.1.0〜0.2.1 で土台に入れたもの 41 個）を入れるときに消す。最初はフォルダごと消す `legacyFolders` にしたが、レビューで「1.0.0 から `Assets/MmdWorld` は作る人の場所なので、作る人が `Assets/MmdWorld/Editor` に置いた自分のスクリプトまで更新のたびに消える」と指摘されて改めた。マネージャーも同じ一覧のファイルだけを見て消す。GUID は書かなかった（書くと、VCC が同じ GUID のファイルを探して、移したあとのパッケージのファイルを前の置き場所のものと見なすおそれがある）。.unitypackage の人は前の置き場所を先に消す（Import は同じ GUID のファイルを前の場所のまま上書きするので、消さずに入れると前の場所と新しい場所に分かれる）。マネージャーが前の置き場所を見つけて赤く知らせ、消すボタンを出す
   - 作る人の手作業が要るので、AGENTS.md の決まりどおり major を上げて 1.0.0 にした（公開前なので 0.3.0 にする手もある。戻すなら package.json・`MmdWorldVersion.Version`・CHANGELOG の見出しを同じ版に書き換える）
   - 要るもの（`vpmDependencies`）は `com.vrchat.worlds` `>=3.10.5` だけ。UdonSharp・ClientSim は SDK - Worlds に入っている。NDMF・AAO・Modular Avatar はアバターのプロジェクト側で使うもので、ワールドには要らない（取り込みは見た目に要るファイルだけを写す）。アバター SDK の `VRCSDK3A.dll` は作る人が `Assets/LocalOnly` に入れる（再配布できないので依存に書けない）。3.10.5 より古い SDK では確かめていないので下限にした
   - 版は package.json の `version`・`MmdWorldVersion.Version`・`CHANGELOG.md` の先頭の3か所。`tools/vpm/build.py check` がそろっていなければ止まる（公開のワークフローも最初にこれを通す）。`MmdWorldVersion.Version` を package.json から読む形にしなかったのは、batchmode や .unitypackage の Import の途中でも定数として使えるようにするため
@@ -364,3 +364,14 @@ SPEC.md の未決事項に本人が答えた。どれも作るのはこれから
   - 公開のワークフロー（`.github/workflows/release-vpm.yml`）は `workflow_dispatch` だけにした。push では動かない
   - `PerfProbe` は `Assets/MmdWorldDev/Editor`（asmdef `MmdWorld.Dev.Editor`）へ分けた。マネージャーから使う `DevCommands`（Build & Test など）と `PlayModeCheck` は土台に残し、`PerfWindow` の命令は `DevCommands.Extra` に土台の外から足す形にした。配るなら、`PerfProbe.cs` をパッケージの `Editor` に戻し、`[InitializeOnLoad]` の登録はそのままでよい。EditMode のテスト（`MmdWorld.Vmd.Tests`）も `Assets/MmdWorldDev/Tests` へ移した（パッケージの中のテストは testables に足さないと流れず、作る人には要らない）
 - 見つけて直したこと: 0.x の .unitypackage には、アバターの取り込みで使う書き出し用のスクリプト（`Editor/AvatarExporter~/MmdWorldAvatarExport.cs`）が入っていなかった。Unity は名前が `~` で終わるフォルダをアセットとして扱わず、書き出しにも入れない。`Editor/AvatarExporter/MmdWorldAvatarExport.cs.txt`（テキストのアセット。このワールドではコンパイルしない）へ移した
+- 確かめたこと（Windows の Unity 2022.3.22f1）:
+  - 開発用のプロジェクトで、EditMode のテスト 21 件・自己テスト・組み立て・エディタの「土台を書き出す」（batchmode）が通った。U# のコンパイルが、プログラムのアセット（`Scripts/*.asset`）の型名を `Assembly-CSharp` から `MmdWorld.Runtime` に書き直したので、それを commit した
+  - Unity が書き出した .unitypackage と `build.py` の .unitypackage を比べた: パスと GUID は同じ（Unity の方はパッケージのフォルダ自身も入る。無くても Import でできる）。一覧（`FrameworkManifest.txt`）は並びだけが違う（中身の集合は同じ。読む側は集合で見る）
+  - まっさらなプロジェクト（VRChat SDK - Worlds だけ）2つで、VPM の zip を `Packages/` に展開したもの、.unitypackage を Import したもの、どちらもコンパイルのエラーなく組み立てられ、シーンができた（曲 0 件）。ただし zip を展開してすぐ、その起動のまま batchmode で組み立てると、U# が「スクリプトにコンパイルエラーがある」として最初のコンパイルを見送り、組み立てが `CopyProxyToUdon` の NullReferenceException で落ちた。もう一度起動すると通った。プロジェクトを初めて開いた起動だけで起き、作る人は画面付きで開いてから組み立てるので、直していない
+- レビュー（change-reviewer）の指摘で直したこと:
+  - パッケージのフォルダ（`Scripts`・`Editor`・`Vmd`・`Vmd/Editor`）の GUID が 0.x の `Assets/MmdWorld/...` と同じだった。0.x の `Assets/MmdWorld/Vmd` は前の置き場所を消しても残るので、.unitypackage の Import で GUID の合うフォルダに当てられ、VMD の取り込みが前の場所へ戻るおそれがあった → フォルダの GUID だけ新しくした（フォルダはどこからも参照されない）
+  - `legacyFolders` とマネージャーの消すボタンが、作る人の置いたファイルごとフォルダを消していた → 0.x の土台のファイルだけを消す（上の「0.x からの移り方」）
+  - 公開のワークフロー: 前の一覧を取れないと（5xx・つながらない）最初の公開とみなして前の版を一覧から消していた → 404 のときだけ最初とみなし、ほかは止める。Release を先に公開にすると、Pages で落ちたときに同じ版で動かし直せない → 下書きで作って最後に公開にする。main 以外から動かさない。`--target` で作った commit にタグを付ける
+  - 自己テストの前の置き場所の確かめが、本物の前の置き場所を消しうる → 前の置き場所に土台のファイルがあるか、`Assets/MmdWorld/Editor` があれば試さない
+  - 「土台を書き出す」と自己テストが、.unitypackage で入れた土台の一覧（`FrameworkManifest.txt`）を消していた（0.x から） → 書き出す前に写して戻す
+  - `build.py` が中身を作業ツリーから読むので、commit していない変更が混ざると CI と違う中身になる → パッケージに差分があれば止める（`--allow-dirty` で試しには作れる）

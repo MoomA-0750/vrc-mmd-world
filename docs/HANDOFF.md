@@ -10,7 +10,7 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
 
 - 土台を `unity/Packages/io.github.mooma-0750.mmd-world`（embedded のパッケージ）へ `git mv` で移した。GUID は変えていない。作る人のもの（`Songs`・`Settings.asset`・`Generated`・シーン）は `unity/Assets/MmdWorld` のまま
 - asmdef: `MmdWorld.Runtime`（U# の部品。U# 用の定義 `MmdWorld.Runtime.USharp.asset`）・`MmdWorld.Editor`・`MmdWorld.Vmd.Editor`。開発用は `unity/Assets/MmdWorldDev`（`PerfProbe`・EditMode のテスト、asmdef `MmdWorld.Dev.Editor`）
-- package.json（`vpmDependencies` は `com.vrchat.worlds >=3.10.5`、`legacyFolders` で 0.x の置き場所を VCC が消す）。版は 1.0.0（CHANGELOG に「更新のしかた」）
+- package.json（`vpmDependencies` は `com.vrchat.worlds >=3.10.5`、`legacyFiles` で 0.x の土台のファイルだけを VCC が消す）。版は 1.0.0（CHANGELOG に「更新のしかた」）
 - 0.x の置き場所に土台が残っていると、マネージャーが赤く知らせて消すボタンを出す（自己テストで確かめる）
 - `tools/vpm/build.py`: `check`（版のそろい）、`build`（`out/vpm` に VPM の zip・.unitypackage・index.json。Unity なし。同じ中身なら同じ zip）
 - `.github/workflows/release-vpm.yml`: 手で動かしたときだけ、Release に zip と .unitypackage、Pages に index.json を置く

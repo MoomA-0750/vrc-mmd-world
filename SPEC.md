@@ -26,9 +26,10 @@
 ## 土台を新しくする（作ったワールドの更新）
 
 - （仮）土台には版（`major.minor.patch`、`Editor/MmdWorldVersion.cs`）がある。書き出す .unitypackage の名前に入り、組み立てたワールドは入ったときにログに「土台 （版）」と出す
-- （仮）作る人のものと土台を分ける: 土台は `Scripts`・`Editor`・`Vmd/Editor` で、新しい版はこのフォルダを丸ごと置き換える（作る人はここに自分のファイルを置かない）。曲（`Songs`）・設定（`Settings.asset`）・アバター（`LocalOnly`）・シーンの親の外は作る人のもので、土台の更新では変えない。`Generated` と親の中は組み立て直すと作り直される
-- （仮）土台を新しくする手順: 新しい版の .unitypackage を Import → マネージャーに出る案内に従う（前の版から残ったファイルを消す・組み立て直す）→ アップロード。ワールド ID はシーンの VRCWorld に残るので、同じワールドの更新になる
-- （仮）書き出した土台には、その版の土台のファイルの一覧（`Editor/FrameworkManifest.txt`）が入る。マネージャーは、土台のフォルダにあるのに一覧に無いファイル（前の版で消したもの）を見つけると、知らせて消すボタンを出す。開発用のリポジトリには一覧を置かない（古いファイルの知らせは出ない）
+- （仮）作る人のものと土台を分ける: 土台はパッケージ `Packages/io.github.mooma-0750.mmd-world`（中に `Scripts`・`Editor`・`Vmd/Editor`）で、新しい版はこのフォルダを丸ごと置き換える（作る人はここに自分のファイルを置かない）。曲（`Songs`）・設定（`Settings.asset`）・アバター（`LocalOnly`）・シーンの親の外は作る人のもので、土台の更新では変えない。`Generated` と親の中は組み立て直すと作り直される
+- （仮）土台を新しくする手順: VCC・ALCOM で新しい版に上げるか、新しい版の .unitypackage を Import → マネージャーに出る案内に従う（前の版から残ったファイルを消す・組み立て直す）→ アップロード。ワールド ID はシーンの VRCWorld に残るので、同じワールドの更新になる
+- （仮）0.x の置き場所（`Assets/MmdWorld/Scripts`・`Editor`・`Vmd/Editor`）に土台が残っていると、マネージャーが赤く知らせて「前の置き場所の土台を消す」ボタンを出す（パッケージの土台は消さない）。VCC で入れると、package.json の `legacyFolders` で VCC が消す。自己テストで、前の置き場所のフォルダを見つけて、それだけを消すことを確かめる
+- （仮）書き出した土台（.unitypackage）には、その版の土台のファイルの一覧（パッケージの `FrameworkManifest.txt`）が入る。マネージャーは、土台のフォルダにあるのに一覧に無いファイル（前の版で消したもの）を見つけると、知らせて消すボタンを出す。開発用のリポジトリには一覧を置かない（古いファイルの知らせは出ない）
 - （仮）マネージャーは、最後に組み立てたときの土台の版と今の版が違えば、知らせて「組み立て直す」ボタンを出す
 - （仮）マネージャーで変えた曲・設定は、打ち終わってから保存する（最後の変更から1秒後か、ウィンドウを離れたとき・閉じたとき。組み立て・Play・Build & Test・書き出しの前にも保存する）。確かめ方: 題名を打ってすぐ別のウィンドウを押し、曲のアセットのファイルに題名が書かれていること。`PerfWindow` で1文字打ったときの時間を測る
 - （仮）前の版の土台で作った設定は、読み込むときに今の形へ移す（設定の形の版 `dataVersion`）。前の版（シーンを丸ごと作り直していたころ）のシーンは、組み立て直すと VRCWorld と明かりを残し、ギミックを親の下にまとめ直す
@@ -113,11 +114,20 @@
 - （仮）ヘッドセットなしで、仮想 HMD と VMT と台本（`scripts/vrsim.py`）で VR の操作を Windows 機で確かめられる
 - （仮）Linux 側のリポジトリが正本で、Unity は Windows 機で `scripts/win.sh` を通して動かす
 
+## 土台を配る
+
+- （仮）土台は VPM のパッケージ `io.github.mooma-0750.mmd-world`（表示名「MMD World」）。要るもの（VRChat SDK - Worlds 3.10.5 以上）は package.json の `vpmDependencies` に書く。版は package.json の `version`・`MmdWorldVersion.Version`・`CHANGELOG.md` の先頭でそろえる（`tools/vpm/build.py check` が違えば止まる）
+- （仮）U# の部品は asmdef `MmdWorld.Runtime` と U# 用の定義（`MmdWorld.Runtime.USharp`）、エディタの道具は `MmdWorld.Editor`、VMD の取り込みは `MmdWorld.Vmd.Editor`。ファイルの GUID は 0.x と同じ
+- （仮）配る形は2つで、中身は同じ: VPM の zip（VCC が `Packages/io.github.mooma-0750.mmd-world` に展開する）と、同じ場所に入る .unitypackage（土台のファイルの一覧つき）。どちらも `tools/vpm/build.py build` が Unity なしで作る。同じ中身なら同じ zip（同じ SHA256）になる
+- （仮）VPM のリポジトリの一覧（index.json）は GitHub Pages（`https://mooma-0750.github.io/vrc-mmd-world/index.json`）、zip と .unitypackage は GitHub Release `v<版>` に置く。公開は `.github/workflows/release-vpm.yml` を手で動かしたときだけで、前の一覧に今の版を足す。同じ版で中身の違うものは載せない
+- （仮）開発用の道具（エディタの重さを測る `PerfProbe`）と EditMode のテストは `Assets/MmdWorldDev` に置き、配る土台に入れない。開いているエディタへの命令は、土台の外から `DevCommands.Extra` で足せる
+- 確かめる手順: `tools/vpm/build.py build` で作った zip を、まっさらなワールドのプロジェクト（VRChat SDK - Worlds だけ）の `Packages/io.github.mooma-0750.mmd-world` に展開する。もう1つのまっさらなプロジェクトには .unitypackage を Import する。どちらも batchmode の `WorldBuilder.BuildFromCommandLine` がコンパイルのエラーなく通り、シーンができること
+
 ## 予定（作ると決めたもの）
 
 まだ作っていない。作ったら上の該当する節へ移し、この節から消す。
 
-- 曲やアバターを抜いた土台（仕組み）だけを、ほかの人が使える形で公開する。VPM（VCC・ALCOM のパッケージ）を主にし、VCC を使わない人向けに .unitypackage も出す。VPM にするには、土台を `Assets/MmdWorld` から `Packages` の下へ移し、版の一覧（JSON）と版ごとの zip を置く場所を用意する（.unitypackage の書き出しは今もできる。公開の作業はまだしない）
+- 土台を公開する（「土台を配る」の形は作った。Release・Pages に置くのは本人の了承のあと）
 
 ## 未決事項
 

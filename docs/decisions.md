@@ -347,3 +347,20 @@ SPEC.md の未決事項に本人が答えた。どれも作るのはこれから
 - 自己テストが、使い回せる場合しか確かめていなかった → 設定を変えると作り直すこと、要らなくなった Controller が消えることも確かめる
 
 作業の仕方で気づいたこと: `ssh … pwsh -Command -` に標準入力で渡すと、複数行の `while { … }` は閉じたあとに空行が無いと動かず、何も出ずに終わる。
+
+## 2026-12-01 土台を VPM と .unitypackage で配れる形にする（土台 1.0.0）
+
+- 本人の依頼: 土台を (a) .unitypackage、(b) VCC のリポジトリから入れられる VPM パッケージで配れるか調べ、できるなら作る。公開は外に出る操作なので作るところまで。PerfProbe を配るかは本人の判断待ちで、仮は入れない側
+- 決めたこと（仮決定。戻し方は各項）:
+  - 土台を `unity/Packages/io.github.mooma-0750.mmd-world` へ `git mv` で移した（embedded のパッケージ）。`.meta` の GUID を変えないので、シーン・`Settings.asset`・曲・U# のプログラムのアセットからの参照は切れない。作る人のもの（`Songs`・`Settings.asset`・`Generated`・シーン）は `Assets/MmdWorld` に残した。パッケージの名前は GitHub のアカウントから `io.github.mooma-0750.mmd-world`（VPM の名前は逆ドメインが通例。変えるなら公開の前に。公開後は変えられない）
+  - VPM のパッケージのスクリプトは asmdef が要る（パッケージの中の asmdef の無いスクリプトは、作る人のプロジェクトの Assembly-CSharp と混ざるか、コンパイルされない）。U# の部品は asmdef に入れると、U# 用の定義（`UdonSharpAssemblyDefinition`。`sourceAssembly` に asmdef を指す）が要る。VRChat SDK の見本（`Samples/VRCQualitySettings/Scripts`）と同じ形で、`MmdWorld.Runtime.asmdef` と `MmdWorld.Runtime.USharp.asset` を置いた。エディタは `MmdWorld.Editor`、VMD は前からの `MmdWorld.Vmd.Editor`
+  - 2026-12-01 の重さの直しのとき「asmdef にすると作る人のワールドに影響する」として見送ったのは、0.x の作る人のプロジェクトでスクリプトのアセンブリが変わるため。移すときに作る人の手作業（前の置き場所を消す）が要るので、どうせ major を上げるこの版でまとめて行った
+  - 0.x からの移り方: VCC は package.json の `legacyFolders` に書いたフォルダ（`Assets\MmdWorld\Scripts` など）を入れるときに消す。GUID は書かなかった（書くと、VCC が同じ GUID のフォルダを探して、移したあとのパッケージのフォルダを前の置き場所と見なすおそれがある）。.unitypackage の人は前の置き場所を先に消す（Import は同じ GUID のファイルを前の場所のまま上書きするので、消さずに入れると前の場所と新しい場所に分かれる）。マネージャーが前の置き場所を見つけて赤く知らせ、消すボタンを出す
+  - 作る人の手作業が要るので、AGENTS.md の決まりどおり major を上げて 1.0.0 にした（公開前なので 0.3.0 にする手もある。戻すなら package.json・`MmdWorldVersion.Version`・CHANGELOG の見出しを同じ版に書き換える）
+  - 要るもの（`vpmDependencies`）は `com.vrchat.worlds` `>=3.10.5` だけ。UdonSharp・ClientSim は SDK - Worlds に入っている。NDMF・AAO・Modular Avatar はアバターのプロジェクト側で使うもので、ワールドには要らない（取り込みは見た目に要るファイルだけを写す）。アバター SDK の `VRCSDK3A.dll` は作る人が `Assets/LocalOnly` に入れる（再配布できないので依存に書けない）。3.10.5 より古い SDK では確かめていないので下限にした
+  - 版は package.json の `version`・`MmdWorldVersion.Version`・`CHANGELOG.md` の先頭の3か所。`tools/vpm/build.py check` がそろっていなければ止まる（公開のワークフローも最初にこれを通す）。`MmdWorldVersion.Version` を package.json から読む形にしなかったのは、batchmode や .unitypackage の Import の途中でも定数として使えるようにするため
+  - 配るものは `tools/vpm/build.py build` が Unity なしで作る（GitHub Actions で作れるように）。入れるのは git で管理しているファイルだけ。.unitypackage は `<guid>/asset`・`asset.meta`・`pathname` の tar.gz を自分で組み、土台のファイルの一覧（`FrameworkManifest.txt`、GUID は前から同じ）を足す。エディタの「土台を書き出す」も同じパッケージのフォルダを書き出す
+  - 一覧（listing）は GitHub Pages、zip は GitHub Release に置く（VRChat の template-package と同じ置き方。Pages に zip を溜めると、版ごとに Pages が大きくなる）。前の版を一覧に残すため、公開のたびに今の Pages の index.json を取ってきて足す。同じ版で中身（SHA256）が違えば止める（VCC は同じ版を入れ直さないので、同じ版の中身を変えると人によって違うものが入る）
+  - 公開のワークフロー（`.github/workflows/release-vpm.yml`）は `workflow_dispatch` だけにした。push では動かない
+  - `PerfProbe` は `Assets/MmdWorldDev/Editor`（asmdef `MmdWorld.Dev.Editor`）へ分けた。マネージャーから使う `DevCommands`（Build & Test など）と `PlayModeCheck` は土台に残し、`PerfWindow` の命令は `DevCommands.Extra` に土台の外から足す形にした。配るなら、`PerfProbe.cs` をパッケージの `Editor` に戻し、`[InitializeOnLoad]` の登録はそのままでよい。EditMode のテスト（`MmdWorld.Vmd.Tests`）も `Assets/MmdWorldDev/Tests` へ移した（パッケージの中のテストは testables に足さないと流れず、作る人には要らない）
+- 見つけて直したこと: 0.x の .unitypackage には、アバターの取り込みで使う書き出し用のスクリプト（`Editor/AvatarExporter~/MmdWorldAvatarExport.cs`）が入っていなかった。Unity は名前が `~` で終わるフォルダをアセットとして扱わず、書き出しにも入れない。`Editor/AvatarExporter/MmdWorldAvatarExport.cs.txt`（テキストのアセット。このワールドではコンパイルしない）へ移した

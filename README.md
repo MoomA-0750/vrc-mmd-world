@@ -10,6 +10,7 @@ VRChat の MMD ワールド（曲に合わせて、参加した人のアバタ�
 
 - Unity 2022.3.22f1、VRChat SDK Worlds 3.10.5（UdonSharp・ClientSim 同梱）
 - パッケージは `unity/Packages/vpm-manifest.json` から `vrc-get resolve` で入れる（`com.vrchat.*` はリポジトリに入れない）
+- 土台（配るもの）は `unity/Packages/io.github.mooma-0750.mmd-world`（このリポジトリでは embedded のパッケージ）。曲・設定・組み立てでできるもの・シーンは `unity/Assets/MmdWorld`、開発用の道具（`PerfProbe`）と EditMode のテストは `unity/Assets/MmdWorldDev`（配らない）
 
 ## マネージャー
 
@@ -33,11 +34,27 @@ VR 用の部品（アバター SDK の VRCSDK3A.dll、下の「VR で踊らせ�
 
 組み立てでは、踊りでない曲（表情だけ・カメラの `.vmd` を曲にしたもの）と、短すぎて区切りが無い曲は飛ばす。フォルダに置いた `.vmd` を自動で曲にするときも、表情だけ・カメラの `.vmd` は曲にしない。
 
-## 土台だけを書き出す
+## 土台を配る・入れる
 
-「MMD World/土台を書き出す（.unitypackage）」で、仕組みだけ（`Scripts` の Udon・`Editor` の道具・`Vmd/Editor` の VMD の取り込み）を .unitypackage に書き出す。曲・アバター・シーン・`Generated`・`Settings.asset` は入れない。
+土台は VPM のパッケージ `io.github.mooma-0750.mmd-world`（表示名「MMD World」）。中身は `Scripts`（U# のギミック。asmdef `MmdWorld.Runtime` と U# 用の定義）・`Editor`（道具。`MmdWorld.Editor`）・`Vmd/Editor`（VMD の取り込み。`MmdWorld.Vmd.Editor`）。曲・アバター・シーン・`Generated`・`Settings.asset` は入らない。要るのは VRChat SDK - Worlds 3.10.5 以上（UdonSharp 入り。package.json の `vpmDependencies`）。
 
-使う側は、VRChat SDK Worlds（3.10.5 以降、UdonSharp 入り）のワールドのプロジェクトに Import し、マネージャーで曲を足して「ワールドを組み立て直す」を押す。VR で踊らせるには、上の「VR で踊らせるのに要るもの」の DLL も入れる。
+入れ方（作る人）:
+
+- VCC・ALCOM: リポジトリ `https://mooma-0750.github.io/vrc-mmd-world/index.json` を足し、ワールドのプロジェクトに「MMD World」を入れる（まだ公開していない）
+- .unitypackage: `io.github.mooma-0750.mmd-world-<版>.unitypackage` を Import する。`Packages/io.github.mooma-0750.mmd-world` に入る
+
+どちらも、入れたらマネージャー（「MMD World/マネージャー」）で曲を足して「ワールドを組み立て直す」を押す。VR で踊らせるには、上の「VR で踊らせるのに要るもの」の DLL も入れる。
+
+配るものの作り方（土台を直す側）:
+
+```bash
+python3 tools/vpm/build.py check   # package.json・MmdWorldVersion.Version・CHANGELOG.md の先頭の版がそろっているか
+python3 tools/vpm/build.py build   # out/vpm に VPM の zip・.unitypackage・index.json（VPM のリポジトリの一覧）を作る
+```
+
+Unity なしで作れる（git で管理しているファイルだけを入れ、同じ中身なら同じ zip になる）。エディタの「MMD World/土台を書き出す（.unitypackage）」でも同じ形の .unitypackage を書き出せる。
+
+公開は `.github/workflows/release-vpm.yml` を手で動かす（Actions の画面か `gh workflow run release-vpm.yml`）。GitHub Release `v<版>` に zip と .unitypackage を置き、前の一覧に今の版を足した index.json を GitHub Pages に置く。前もってリポジトリの Settings → Pages の Source を「GitHub Actions」にする。同じ版の Release があれば止まる（同じ版で中身を変えない）。
 
 ## 土台を新しくする（作ったワールドの更新）
 
@@ -45,7 +62,7 @@ VR 用の部品（アバター SDK の VRCSDK3A.dll、下の「VR で踊らせ�
 
 | 何 | どこ | 土台を新しくすると |
 |---|---|---|
-| 土台 | `Assets/MmdWorld/Scripts`・`Editor`・`Vmd/Editor` | 新しい版に置き換わる（自分のファイルは置かない） |
+| 土台 | `Packages/io.github.mooma-0750.mmd-world`（0.x では `Assets/MmdWorld/Scripts`・`Editor`・`Vmd/Editor`） | 新しい版に置き換わる（自分のファイルは置かない） |
 | 曲・設定・アバター | `Songs`・`Settings.asset`・`Assets/LocalOnly` | そのまま（設定は読み込むときに今の形へ移る） |
 | 組み立てでできるもの | `Generated`・シーンの親の中 | 組み立て直すと作り直される |
 | ワールドの作り込み | シーンの親の外 | そのまま |
@@ -53,11 +70,11 @@ VR 用の部品（アバター SDK の VRCSDK3A.dll、下の「VR で踊らせ�
 手順:
 
 1. `CHANGELOG.md` で、今の版から新しい版までの「更新のしかた」を読む（手作業が要る変更があれば書いてある）
-2. 新しい版の `MmdWorld-framework-<版>.unitypackage` を Import する
-3. マネージャーを開き、「前の版の土台のファイルが残っています」と出たら「前の版のファイルを消す」、「土台が … に変わりました」と出たら「ワールドを組み立て直す」を押す
+2. VCC・ALCOM で入れた人は、そこで新しい版に上げる。.unitypackage の人は、新しい版の .unitypackage を Import する
+3. マネージャーを開き、「前の置き場所に残っています」と出たら「前の置き場所の土台を消す」（.unitypackage の人はそのあともう一度 Import）、「前の版の土台のファイルが残っています」と出たら「前の版のファイルを消す」、「土台が … に変わりました」と出たら「ワールドを組み立て直す」を押す
 4. いつもどおりアップロードする（ワールド ID は VRCWorld に残っているので、同じワールドの更新になる）
 
-土台を直す側の決まり（`AGENTS.md`）: 作る人のワールドに影響する変更は、`Editor/MmdWorldVersion.cs` の版を上げて `CHANGELOG.md` に書く。設定の項目の名前を変えるときは `[FormerlySerializedAs]` を付けるか、`MmdWorldSettings.dataVersion` を上げて `Migrate` に移し方を足す。
+土台を直す側の決まり（`AGENTS.md`）: 作る人のワールドに影響する変更は、`Editor/MmdWorldVersion.cs` の版を上げて `CHANGELOG.md` に書き、`package.json` の `version` も同じ版にする（`tools/vpm/build.py check` で確かめる）。設定の項目の名前を変えるときは `[FormerlySerializedAs]` を付けるか、`MmdWorldSettings.dataVersion` を上げて `Migrate` に移し方を足す。
 
 ## アバターのプロジェクトから取り込む
 
@@ -144,9 +161,11 @@ VR では、ステーションに座っていても頭・手・足がトラッ�
    - 題名・音のずれ（`audioOffset`）・並び順（`order`）は `DanceSong` で直し、もう一度組み立てる
 3. モーションの見た目が合わないときは、`.vmd` の Inspector で `armAngle`（元のモデルの腕の下がり具合）を変えて Apply する
 
-シーン（`Assets/MmdWorld/Scenes/MmdWorld.unity`）は毎回作り直すので、手で置いたものは残らない。変えたいところは `Assets/MmdWorld/Editor/WorldBuilder.cs` の方を直す。
+シーン（`Assets/MmdWorld/Scenes/MmdWorld.unity`）は毎回作り直すので、手で置いたものは残らない。変えたいところは土台の `Editor/WorldBuilder.cs` の方を直す。
 
 ## しくみ
+
+ファイルの場所は、土台のパッケージ（`unity/Packages/io.github.mooma-0750.mmd-world`）からのパス。
 
 | 部分 | ファイル | 中身 |
 |---|---|---|
@@ -159,7 +178,7 @@ VR では、ステーションに座っていても頭・手・足がトラッ�
 | 管理 | `Editor/MmdWorldManagerWindow.cs`, `MmdWorldLibrary.cs`, `MmdWorldSettings.cs` | マネージャーのウィンドウと、その操作の本体。`LibrarySelfTest` が batchmode で操作を一通り試す |
 | 外からの操作 | `Editor/DevCommands.cs` | 開いているエディタの `Temp/MmdCommand.txt` に処理名（BuildWorld・PlayCheckPreview・BuildAndTest・BuildAndTestAuto・OpenManager など）を書くと実行する |
 | 動作確認 | `Editor/PlayModeCheck.cs` | ClientSim の Play モードで「枠に入る → 再生」を自動で行い、様子をログに出す。客席側から舞台を 1.5 秒おきに撮って `unity/Temp/MmdPlayCheck/` に書き出す |
-| 重さを測る | `Editor/PerfProbe.cs` | batchmode の `MeasureBatch`（曲の一覧などの処理・.vmd の取り込み・組み立て）と、開いているエディタへの `PerfWindow` の命令（マネージャー・全ウィンドウを描く時間）。結果は `unity/Temp/MmdPerf.txt`。組み立ては毎回、各段の時間を `[MmdWorld.Perf]` の行でコンソールに出す |
+| 重さを測る（開発用・配らない） | `Assets/MmdWorldDev/Editor/PerfProbe.cs` | batchmode の `MeasureBatch`（曲の一覧などの処理・.vmd の取り込み・組み立て）と、開いているエディタへの `PerfWindow` の命令（マネージャー・全ウィンドウを描く時間）。結果は `unity/Temp/MmdPerf.txt`。組み立ては毎回、各段の時間を `[MmdWorld.Perf]` の行でコンソールに出す |
 
 ### 踊らせ方
 

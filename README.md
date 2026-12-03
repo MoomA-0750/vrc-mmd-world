@@ -40,8 +40,8 @@ VR 用の部品（アバター SDK の VRCSDK3A.dll、下の「VR で踊らせ�
 
 入れ方（作る人）:
 
-- VCC・ALCOM: リポジトリ `https://mooma-0750.github.io/vrc-mmd-world/index.json` を足し、ワールドのプロジェクトに「MMD World」を入れる（まだ公開していない）
-- .unitypackage: `io.github.mooma-0750.mmd-world-<版>.unitypackage` を Import する。`Packages/io.github.mooma-0750.mmd-world` に入る
+- VCC・ALCOM: リポジトリ `https://mooma-0750.github.io/vrc-mmd-world/index.json` を足し、ワールドのプロジェクトに「MMD World」を入れる
+- .unitypackage: [Releases](https://github.com/MoomA-0750/vrc-mmd-world/releases) から `io.github.mooma-0750.mmd-world-<版>.unitypackage` を落として Import する。`Packages/io.github.mooma-0750.mmd-world` に入る
 
 どちらも、入れたらマネージャー（「MMD World/マネージャー」）で曲を足して「ワールドを組み立て直す」を押す。VR で踊らせるには、上の「VR で踊らせるのに要るもの」の DLL も入れる。
 
@@ -54,7 +54,7 @@ python3 tools/vpm/build.py build   # out/vpm に VPM の zip・.unitypackage・i
 
 Unity なしで作れる（git で管理しているファイルだけを入れ、同じ中身なら同じ zip になる）。エディタの「MMD World/土台を書き出す（.unitypackage）」でも同じ形の .unitypackage を書き出せる。
 
-公開は `.github/workflows/release-vpm.yml` を手で動かす（Actions の画面か `gh workflow run release-vpm.yml`）。GitHub Release `v<版>` に zip と .unitypackage を置き、前の一覧に今の版を足した index.json を GitHub Pages に置く。前もってリポジトリの Settings → Pages の Source を「GitHub Actions」にする。同じ版の Release があれば止まる（同じ版で中身を変えない）。
+公開は `.github/workflows/release-vpm.yml` を手で動かす（Actions の画面か `gh workflow run release-vpm.yml`）。GitHub Release `v<版>` に zip と .unitypackage を置き、前の一覧に今の版を足した index.json を GitHub Pages に置く。同じ版の Release があれば止まる（同じ版で中身を変えない）。Pages の Source は「GitHub Actions」にしてある。本人用の開発の一覧 [mooma-vpm-dev](https://github.com/MoomA-0750/mooma-vpm-dev)（`https://mooma-0750.github.io/mooma-vpm-dev/index.json`）は、Release の zip を6時間ごとに拾う（すぐ載せるなら `gh workflow run build-listing.yml -R MoomA-0750/mooma-vpm-dev`）。
 
 ## 土台を新しくする（作ったワールドの更新）
 

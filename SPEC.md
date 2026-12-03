@@ -119,7 +119,8 @@
 - （仮）土台は VPM のパッケージ `io.github.mooma-0750.mmd-world`（表示名「MMD World」）。要るもの（VRChat SDK - Worlds 3.10.5 以上）は package.json の `vpmDependencies` に書く。版は package.json の `version`・`MmdWorldVersion.Version`・`CHANGELOG.md` の先頭でそろえる（`tools/vpm/build.py check` が違えば止まる）
 - （仮）U# の部品は asmdef `MmdWorld.Runtime` と U# 用の定義（`MmdWorld.Runtime.USharp`）、エディタの道具は `MmdWorld.Editor`、VMD の取り込みは `MmdWorld.Vmd.Editor`。ファイルの GUID は 0.x と同じ
 - （仮）配る形は2つで、中身は同じ: VPM の zip（VCC が `Packages/io.github.mooma-0750.mmd-world` に展開する）と、同じ場所に入る .unitypackage（土台のファイルの一覧つき）。どちらも `tools/vpm/build.py build` が Unity なしで作る。同じ中身なら同じ zip（同じ SHA256）になる
-- （仮）VPM のリポジトリの一覧（index.json）は GitHub Pages（`https://mooma-0750.github.io/vrc-mmd-world/index.json`）、zip と .unitypackage は GitHub Release `v<版>` に置く。公開は `.github/workflows/release-vpm.yml` を手で動かしたときだけで、前の一覧に今の版を足す。同じ版で中身の違うものは載せない
+- （仮）公開している（1.0.0 から）。VPM のリポジトリの一覧（index.json）は GitHub Pages（`https://mooma-0750.github.io/vrc-mmd-world/index.json`）、zip と .unitypackage は GitHub Release `v<版>` に置く。公開は `.github/workflows/release-vpm.yml` を手で動かしたときだけで、前の一覧に今の版を足す。同じ版で中身の違うものは載せない
+- （仮）本人用の開発の一覧 `https://mooma-0750.github.io/mooma-vpm-dev/index.json`（リポジトリ `MoomA-0750/mooma-vpm-dev`）にも載る。こちらはこのリポジトリの Release の zip を指すだけで、中身は同じ
 - （仮）開発用の道具（エディタの重さを測る `PerfProbe`）と EditMode のテストは `Assets/MmdWorldDev` に置き、配る土台に入れない。開いているエディタへの命令は、土台の外から `DevCommands.Extra` で足せる
 - 確かめる手順: `tools/vpm/build.py build` で作った zip を、まっさらなワールドのプロジェクト（VRChat SDK - Worlds だけ）の `Packages/io.github.mooma-0750.mmd-world` に展開する。もう1つのまっさらなプロジェクトには .unitypackage を Import する。どちらも batchmode の `WorldBuilder.BuildFromCommandLine` がコンパイルのエラーなく通り、シーンができること
 
@@ -127,7 +128,7 @@
 
 まだ作っていない。作ったら上の該当する節へ移し、この節から消す。
 
-- 土台を公開する（「土台を配る」の形は作った。Release・Pages に置くのは本人の了承のあと）
+- （今はなし）
 
 ## 未決事項
 

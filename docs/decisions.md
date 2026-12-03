@@ -375,3 +375,11 @@ SPEC.md の未決事項に本人が答えた。どれも作るのはこれから
   - 自己テストの前の置き場所の確かめが、本物の前の置き場所を消しうる → 前の置き場所に土台のファイルがあるか、`Assets/MmdWorld/Editor` があれば試さない
   - 「土台を書き出す」と自己テストが、.unitypackage で入れた土台の一覧（`FrameworkManifest.txt`）を消していた（0.x から） → 書き出す前に写して戻す
   - `build.py` が中身を作業ツリーから読むので、commit していない変更が混ざると CI と違う中身になる → パッケージに差分があれば止める（`--allow-dirty` で試しには作れる）
+
+## 2026-12-03 土台 1.0.0 を公開した・本人用の開発の一覧を作った（本人の了承 12-03）
+
+- 公開の前に点検した: 未 push の差分（41 commit）に認証情報・本人のメール・手元のパスが無いこと、配る zip・.unitypackage の中身が自作のコードと MIT の LICENSE だけで、第三者のアセット（モーション・音・アバター）と PerfProbe が入っていないこと。commit の作者のメールは、前から公開済みの commit と同じなので新しく出るものは無い。リポジトリに入っている他人のもの（hino 氏の `wavefile_v2.vmd`）は前から公開済みで、規約が再配布を許している。配るパッケージには入らない
+- 公開: push のあと、Pages の Source を API（`POST repos/.../pages build_type=workflow`）で「GitHub Actions」にし、`release-vpm.yml` を動かした。Release `v1.0.0`（zip と .unitypackage）と `https://mooma-0750.github.io/vrc-mmd-world/index.json` ができた
+- .unitypackage の置き場所（仮決定）: GitHub Release `v<版>` の添付。リポジトリのツリーに置かない（版ごとに増える生成物を git に入れない。Release なら版と1対1で、VPM の zip と並ぶ）。戻すなら、ツリーに置く場所を決めて `build.py build` の出力を commit する
+- PerfProbe（仮決定）: 配るもの（VPM の zip・.unitypackage・どちらの一覧）に入れない。`unity/Assets/MmdWorldDev` に置いたまま、このリポジトリの開発用の道具とする。要るようになったら、別のパッケージ（例 `io.github.mooma-0750.mmd-world.dev`）として本人用の開発の一覧だけに載せる
+- 本人用の開発の一覧: 新しいリポジトリ `MoomA-0750/mooma-vpm-dev`（公開。Pages の無料枠は公開リポジトリが要るため。URL を知る人だけが使う前提）。中身は置かず、`sources.json` に並べたリポジトリの Release の zip を指す。`tools/build_listing.py` が Release（下書き以外、プレリリースも含む）の zip を落として `package.json` と SHA256 を読み、index.json を作る。ワークフローは push・手動・6時間ごと。こちらの Release から向こうを動かすには別のリポジトリへの権限（PAT）が要るので、つながず定期で拾う形にした。listing の id は `io.github.mooma-0750.vpm-dev`（このリポジトリの一覧の `io.github.mooma-0750.vpm` と別）。同じ zip を指すので、両方を VCC に足しても SHA256 は同じ

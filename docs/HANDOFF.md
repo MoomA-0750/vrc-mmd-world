@@ -21,19 +21,18 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
   - push 済み。Release `v1.0.0`（VPM の zip と .unitypackage）、一覧 `https://mooma-0750.github.io/vrc-mmd-world/index.json`
   - 本人用の開発の一覧を新しいリポジトリ `MoomA-0750/mooma-vpm-dev`（`~/Documents/git-cloned/mooma-vpm-dev`）に作った。URL `https://mooma-0750.github.io/mooma-vpm-dev/index.json`。Release の zip を6時間ごとに拾う
   - .unitypackage は Release の添付に置く（仮決定）。PerfProbe は配るものに入れない（仮決定）
-  - 両方の一覧が取れ、zip・.unitypackage が落とせ、SHA256 が一致することを確かめた。VCC（ALCOM）で実際に一覧を足して入れるところはまだ
+  - 両方の一覧が取れ、zip・.unitypackage が落とせ、SHA256 が一致することを確かめた。vrc-get 1.9.2（VCC と同じ VPM の仕組み）で、両方の一覧をそれぞれ足し、空のプロジェクトに入れられた（依存の VRChat SDK - Worlds 3.10.6 も入り、入った中身はリポジトリのパッケージと同じ）。Unity でそのプロジェクトを開いてのコンパイルは、1.0.0 の確かめ（zip の展開）で済んでいる
 
 ## 残っていること
 
 - 本人の判断待ち（確認一覧にある）
   - 前からの: 実機での確かめ（髪・シークの瞬間の姿勢）、Windows の試しのアバターを残すか、「その場」の切り替え方
 - 重さの直し（cc8b495〜79b74d8、組み立ての使い回し・マネージャーの保存のまとめなど）は済んで確かめ済み。直していない残る課題（スクリプトを変えたあとのコンパイル・読み直し、表情を重ねたクリップの保存 2.8 秒、アバターの取り込み）は `docs/decisions.md` 2026-12-01「組み立て直し・取り込みが遅い…」の「残る課題」。手を付けるときは `PerfProbe`（今は `unity/Assets/MmdWorldDev/Editor`）で前の値を取ってから
-- 確かめていないこと: 0.x の土台が入った作る人のプロジェクトを、実際に 1.0.0 へ上げる流れ（VCC の legacyFiles・.unitypackage の Import）。VCC（ALCOM）から listing を足して入れる流れ（公開はしたが、Windows の VCC で足して入れるのは未確認）
+- 確かめていないこと: 0.x の土台が入った作る人のプロジェクトを、実際に 1.0.0 へ上げる流れ（VCC の legacyFiles・.unitypackage の Import）。VCC（ALCOM）から listing を足して入れる流れ（vrc-get では確かめた。ALCOM・VCC の画面からは未確認だが、同じ一覧と zip を使う）
 
 ## 次のセッションが最初にやること
 
 - この文書と確認一覧（phase-board の check）の本人の返事を見る
-- VCC（ALCOM）で `https://mooma-0750.github.io/vrc-mmd-world/index.json`（または開発の一覧）を足し、まっさらなプロジェクトに MMD World を入れて確かめる（Windows の画面操作）
 - 次の版を出すとき: 版を上げて push、`gh workflow run release-vpm.yml`。開発の一覧へすぐ載せるなら `gh workflow run build-listing.yml -R MoomA-0750/mooma-vpm-dev`
 - 0.x のプロジェクトからの上げ方を確かめるなら: `git stash` の `before-vpm-move` のころの状態（0.x の置き場所）を写したプロジェクトに、.unitypackage を入れて、マネージャーの知らせと消すボタンを試す
 

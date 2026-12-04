@@ -143,21 +143,21 @@ namespace MmdWorld.EditorTools
             var legacy = _view.legacy;
             if (legacy.Count > 0)
             {
-                EditorGUILayout.HelpBox($"前の版（0.x）の土台のファイルが、前の置き場所に {legacy.Count} 個残っています。1.0.0 から土台はパッケージ（" + MmdWorldVersion.PackageRoot + "）にあり、残っているとコンパイルできないことがあります。\n" +
-                                        string.Join("\n", legacy.Take(8)) + (legacy.Count > 8 ? "\n…" : "") + "\n消したあと、.unitypackage で入れた人は、この版の .unitypackage をもう一度 Import してください（曲・設定・シーンは消えません）。", MessageType.Error);
-                if (GUILayout.Button("前の置き場所の土台を消す（土台のファイルだけ。自分で置いたファイルは残る）"))
+                EditorGUILayout.HelpBox($"前のバージョン（0.x）の土台のファイルが、前の置き場所に {legacy.Count} 個残っています。1.0.0 から土台はパッケージ（" + MmdWorldVersion.PackageRoot + "）にあり、残っているとコンパイルできないことがあります。\n" +
+                                        string.Join("\n", legacy.Take(8)) + (legacy.Count > 8 ? "\n…" : "") + "\n削除したあと、.unitypackage で入れた場合は、このバージョンの .unitypackage をもう一度 Import してください（曲・設定・シーンは消えません）。\n削除するのは土台のファイルだけです。自分で置いたファイルは残ります。", MessageType.Error);
+                if (GUILayout.Button("前の場所にある土台のファイルを削除"))
                 {
-                    Show($"{MmdWorldVersion.DeleteLegacyFiles()} 個消しました", MessageType.Info);
+                    Show($"{MmdWorldVersion.DeleteLegacyFiles()} 個のファイルを削除しました", MessageType.Info);
                     MarkDirty();
                 }
             }
             var stale = _view.stale;
             if (stale.Count > 0)
             {
-                EditorGUILayout.HelpBox($"前の版の土台のファイルが {stale.Count} 個残っています（今の版 {MmdWorldVersion.Version} では消したもの）。残っているとコンパイルできないことがあります。\n" +
+                EditorGUILayout.HelpBox($"前のバージョンの土台のファイルが {stale.Count} 個残っています（現在のバージョン {MmdWorldVersion.Version} では削除したもの）。残っているとコンパイルできないことがあります。\n" +
                                         string.Join("\n", stale.Take(8)) + (stale.Count > 8 ? "\n…" : ""), MessageType.Warning);
-                if (GUILayout.Button("前の版のファイルを消す"))
-                    Show($"{MmdWorldVersion.DeleteStaleFiles()} 個消しました", MessageType.Info);
+                if (GUILayout.Button("前のバージョンのファイルを削除"))
+                    Show($"{MmdWorldVersion.DeleteStaleFiles()} 個のファイルを削除しました", MessageType.Info);
             }
             if (MmdWorldVersion.NeedsRebuild(settings))
             {
@@ -176,10 +176,10 @@ namespace MmdWorld.EditorTools
         {
             _hasTrackingControl ??= MmdWorldLibrary.HasTrackingControl();
             if (_hasTrackingControl.Value) return;
-            EditorGUILayout.HelpBox("VR 用の部品（アバター SDK の VRCSDK3A.dll）がありません。このままでは、VR で踊りが体に乗らず（その場で足踏みのようになる）、降りてもトラッキングが戻りません。\n" +
+            EditorGUILayout.HelpBox("VR 用の部品（アバター SDK の VRCSDK3A.dll）がありません。このままでは、VR で踊りが体に乗らず（その場で足踏みのようになります）、降りてもトラッキングが戻りません。\n" +
                                     "アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/VRCSDK3A.dll を入れてから、ワールドを組み立て直してください。", MessageType.Error);
-            if (GUILayout.Button("VRCSDK3A.dll を選んで入れる") && MmdWorldLibrary.InstallAvatarSdkDll())
-                Show("VRCSDK3A.dll を入れました。スクリプトの読み込みが終わったら、ワールドを組み立て直してください", MessageType.Info);
+            if (GUILayout.Button("VRCSDK3A.dll を追加…") && MmdWorldLibrary.InstallAvatarSdkDll())
+                Show("VRCSDK3A.dll を追加しました。スクリプトの読み込みが終わったら、ワールドを組み立て直してください", MessageType.Info);
             EditorGUILayout.Space(8);
         }
 
@@ -209,24 +209,24 @@ namespace MmdWorld.EditorTools
                         using (new EditorGUI.DisabledScope(i == songs.Count - 1))
                             if (GUILayout.Button("▼", GUILayout.Width(24))) { MmdWorldLibrary.Move(song, 1); GUIUtility.ExitGUI(); }
                         if (GUILayout.Button("削除", GUILayout.Width(44)) &&
-                            EditorUtility.DisplayDialog("曲を消す", $"「{song.DisplayTitle}」を消します。Songs の下のこの曲のフォルダ（モーションと音声も）ごと消えます。", "消す", "やめる"))
+                            EditorUtility.DisplayDialog("曲を削除", $"「{song.DisplayTitle}」を削除しますか？\nSongs の下のこの曲のフォルダ（モーションと音声も含む）ごと削除されます。", "削除", "キャンセル"))
                         {
                             MmdWorldLibrary.RemoveSong(song);
-                            Show("曲を消しました。「ワールドを組み立て直す」でシーンに反映されます", MessageType.Info);
+                            Show("曲を削除しました。「ワールドを組み立て直す」でシーンに反映されます", MessageType.Info);
                             GUIUtility.ExitGUI();
                         }
                     }
 
                     EditorGUI.BeginChangeCheck();
                     var motion = (AnimationClip)EditorGUILayout.ObjectField("モーション", song.motion, typeof(AnimationClip), false);
-                    var face = (AnimationClip)EditorGUILayout.ObjectField(new GUIContent("表情（別の .vmd）", "表情だけの .vmd が別になっているとき。モーションの表情をこれで上書きする"), song.face, typeof(AnimationClip), false);
+                    var face = (AnimationClip)EditorGUILayout.ObjectField(new GUIContent("表情（別の .vmd）", "表情だけの .vmd が別になっているときに使います。モーションの表情をこれで上書きします"), song.face, typeof(AnimationClip), false);
                     // 複数人のモーションの 2人目以降。最後の空欄に入れると増え、空にすると減る
                     var parts = new List<AnimationClip>(song.parts ?? new List<AnimationClip>());
                     bool partsChanged = false;
                     for (int p = 0; p <= parts.Count; p++)
                     {
                         var current = p < parts.Count ? parts[p] : null;
-                        var picked = (AnimationClip)EditorGUILayout.ObjectField(new GUIContent($"{p + 2}人目のパート", "複数人のモーションのとき。枠1 がモーション、枠2 がここの1つ目 …と順に踊る。立ち位置は .vmd に入っている位置"), current, typeof(AnimationClip), false);
+                        var picked = (AnimationClip)EditorGUILayout.ObjectField(new GUIContent($"{p + 2}人目のパート", "複数人のモーションのときに使います。枠1 がモーション、枠2 がここの1つ目 …と順に踊ります。立ち位置は .vmd に入っている位置です"), current, typeof(AnimationClip), false);
                         if (picked == current) continue;
                         partsChanged = true;
                         if (p < parts.Count) parts[p] = picked; else parts.Add(picked);
@@ -236,7 +236,7 @@ namespace MmdWorld.EditorTools
                     bool offsetsChanged = false;
                     if (parts.Count(c => c != null) > 0)
                     {
-                        EditorGUILayout.LabelField(new GUIContent("立ち位置のずれ（m）", "配布物の立ち位置がきれいに合っていないときに直す。右: 踊る人から見て右が +、前: 客席の方が +"), EditorStyles.miniBoldLabel);
+                        EditorGUILayout.LabelField(new GUIContent("立ち位置のずれ（m）", "配布物の立ち位置がきれいに合っていないときに調整します。右: 踊る人から見て右が +、前: 客席の方が +"), EditorStyles.miniBoldLabel);
                         int partCount = 1 + parts.Count(c => c != null);
                         for (int p = 0; p < partCount; p++)
                         {
@@ -252,12 +252,12 @@ namespace MmdWorld.EditorTools
                     float offset;
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        offset = EditorGUILayout.FloatField(new GUIContent("音のずれ（秒）", "音をモーションより何秒遅らせるか。音が早いときは +"), song.audioOffset);
+                        offset = EditorGUILayout.FloatField(new GUIContent("音のずれ（秒）", "音をモーションより何秒遅らせるか。音が早いときは + にします"), song.audioOffset);
                         using (new EditorGUI.DisabledScope(song.audio == null))
-                            if (GUILayout.Button(new GUIContent("合わせる…", "音声の波形とモーションの動きを並べて見ながら、再生して合わせるウィンドウを開く"), GUILayout.Width(72)))
+                            if (GUILayout.Button(new GUIContent("合わせる…", "音声の波形とモーションの動きを並べて見ながら、再生して合わせるウィンドウを開きます"), GUILayout.Width(72)))
                                 AudioOffsetWindow.Open(song);
                     }
-                    float step = EditorGUILayout.FloatField(new GUIContent("区切りの間隔（秒）", "シーク・範囲再生・途中からの参加の区切り。細かいほどステーション用の Controller が増える。区切りの時刻を直接並べたいときは曲のアセットの seekPoints に入れる"), song.seekStep);
+                    float step = EditorGUILayout.FloatField(new GUIContent("区切りの間隔（秒）", "シーク・範囲再生・途中からの参加の区切りです。細かいほどステーション用の Controller が増えます。区切りの時刻を直接指定するときは、曲のアセットの seekPoints に入れてください"), song.seekStep);
                     if (EditorGUI.EndChangeCheck())
                     {
                         // 題名・音のずれ・立ち位置は、数え直すもの（区切り・長さ・踊りか・アバターの表情）に関わらない
@@ -275,7 +275,7 @@ namespace MmdWorld.EditorTools
                     }
 
                     if (_view.isDance.TryGetValue(song, out bool dance) && !dance)
-                        EditorGUILayout.HelpBox("このモーションは踊りではありません（表情だけ・カメラなど）。組み立てでは飛ばします。消すか、踊りの曲の「表情」に入れてください", MessageType.Warning);
+                        EditorGUILayout.HelpBox("このモーションは踊りではありません（表情だけ・カメラなど）。組み立てでは読み飛ばします。削除するか、踊りの曲の「表情」に入れてください", MessageType.Warning);
                     EditorGUILayout.LabelField($"区切り {(_view.segments.TryGetValue(song, out int segs) ? segs : MmdWorldLibrary.Segments(song).Count)} 個" + (song.seekPoints != null && song.seekPoints.Count > 0 ? "（時刻を直接指定）" : ""), EditorStyles.miniLabel);
                     var (m, a) = MmdWorldLibrary.Lengths(song);
                     string lengths = $"長さ: モーション {Format(m)}" + (song.audio != null ? $" / 音声 {Format(a)}" : " / 音声なし");
@@ -330,8 +330,8 @@ namespace MmdWorld.EditorTools
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("フォルダの .vmd から曲を作る", EditorStyles.miniBoldLabel);
             EditorGUI.BeginChangeCheck();
-            string folder = EditorGUILayout.TextField(new GUIContent("探すフォルダ", "この下だけを探す（Assets/ から書く）"), settings.autoAddFolder);
-            bool autoAdd = EditorGUILayout.Toggle(new GUIContent("組み立てのときに自動で作る", "組み立てのとき、探すフォルダの、まだ曲になっていない .vmd から曲を作る（下の「フォルダから曲を探す」と同じ決め方）。切っておけば、自分で足した曲だけになる"), settings.autoAddSongs);
+            string folder = EditorGUILayout.TextField(new GUIContent("探すフォルダ", "このフォルダの下だけを探します（Assets/ から始まるパス）"), settings.autoAddFolder);
+            bool autoAdd = EditorGUILayout.Toggle(new GUIContent("組み立てのときに自動で作る", "組み立てのとき、探すフォルダの、まだ曲になっていない .vmd から曲を作ります（下の「フォルダから曲を探す」と同じ決め方）。オフにすると、自分で追加した曲だけになります"), settings.autoAddSongs);
             if (EditorGUI.EndChangeCheck())
             {
                 Undo.RecordObject(settings, "ワールドの設定");
@@ -340,7 +340,7 @@ namespace MmdWorld.EditorTools
                 Save(settings);
                 _detected = null;
             }
-            if (GUILayout.Button(new GUIContent("フォルダから曲を探す", "探すフォルダの、まだ曲になっていない .vmd から作れる曲を一覧にする。登録は一覧を見てから選ぶ")))
+            if (GUILayout.Button(new GUIContent("フォルダから曲を探す", "探すフォルダの、まだ曲になっていない .vmd から作れる曲を一覧にします。登録する曲は一覧から選べます")))
             {
                 _detected = MmdWorldLibrary.DetectSongs(settings, out _detectedSkipped);
                 _detectedPicked = _detected.Select(_ => true).ToList();
@@ -359,7 +359,7 @@ namespace MmdWorld.EditorTools
                         EditorGUILayout.LabelField("モーション", d.vmd, EditorStyles.miniLabel);
                         for (int p = 0; p < d.parts.Count; p++) EditorGUILayout.LabelField($"{p + 2}人目", d.parts[p], EditorStyles.miniLabel);
                         EditorGUILayout.LabelField("表情", string.IsNullOrEmpty(d.face) ? "なし" : d.face, EditorStyles.miniLabel);
-                        EditorGUILayout.LabelField("音声", string.IsNullOrEmpty(d.audio) ? "なし（同じフォルダに音声が無いか、2つ以上ある）" : d.audio, EditorStyles.miniLabel);
+                        EditorGUILayout.LabelField("音声", string.IsNullOrEmpty(d.audio) ? "なし（同じフォルダに音声がないか、2つ以上あります）" : d.audio, EditorStyles.miniLabel);
                     }
                 }
                 if (_detectedSkipped != null && _detectedSkipped.Count > 0)
@@ -367,10 +367,10 @@ namespace MmdWorld.EditorTools
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     using (new EditorGUI.DisabledScope(!_detectedPicked.Any(x => x)))
-                        if (GUILayout.Button($"選んだ {_detectedPicked.Count(x => x)} 曲を登録する"))
+                        if (GUILayout.Button($"選んだ {_detectedPicked.Count(x => x)} 曲を登録"))
                         {
                             var added = _detected.Where((_, k) => _detectedPicked[k]).Select(d => MmdWorldLibrary.CreateSongInPlace(d).DisplayTitle).ToList();
-                            Show($"曲を {added.Count} つ登録しました（{string.Join("、", added)}）。ファイルはその場所のまま使います。「ワールドを組み立て直す」でシーンに反映されます", MessageType.Info);
+                            Show($"{added.Count} 曲を登録しました（{string.Join("、", added)}）。ファイルはその場所のまま使います。「ワールドを組み立て直す」でシーンに反映されます", MessageType.Info);
                             _detected = null;
                             GUIUtility.ExitGUI();
                         }
@@ -388,8 +388,8 @@ namespace MmdWorld.EditorTools
         void DrawAvatarImport()
         {
             EditorGUILayout.LabelField("アバターのプロジェクトから取り込む", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField("VRChat のアバター用に改変したプロジェクトから、アバターを取り込む。Modular Avatar などは NDMF の手動ベイクで適用した完成形を取り込み、使っているファイルも一緒に写す（Assets/LocalOnly/Avatars の下。リポジトリには入らない）。" +
-                                       "取り込むあいだ（数分）は、そのプロジェクトを Unity で開かないでおく", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("VRChat のアバター用に改変したプロジェクトから、アバターを取り込みます。Modular Avatar などは NDMF の手動ベイクで適用した完成形を取り込み、使っているファイルも一緒にコピーします（Assets/LocalOnly/Avatars の下。リポジトリには入りません）。" +
+                                       "取り込みが終わるまで（数分）、そのプロジェクトを Unity で開かないでください", EditorStyles.wordWrappedMiniLabel);
             if (_avatarJob != null)
             {
                 EditorGUILayout.HelpBox($"書き出し中…（{(int)(System.DateTime.Now - _avatarJob.started).TotalSeconds} 秒）{_avatarJob.candidate}", MessageType.Info);
@@ -404,8 +404,8 @@ namespace MmdWorld.EditorTools
                     int picked = EditorGUILayout.Popup("プロジェクト", projects.Contains(_avatarProject) ? index : -1, projects.Select(p => Path.GetFileName(p.TrimEnd('\\', '/'))).ToArray());
                     if (picked >= 0 && picked < projects.Count && projects[picked] != _avatarProject) { _avatarProject = projects[picked]; _avatarCandidates = null; }
                 }
-                else EditorGUILayout.LabelField("プロジェクト", string.IsNullOrEmpty(_avatarProject) ? "（VCC に登録されたアバターのプロジェクトが無い）" : _avatarProject);
-                if (GUILayout.Button("フォルダを選ぶ…", GUILayout.Width(110)))
+                else EditorGUILayout.LabelField("プロジェクト", string.IsNullOrEmpty(_avatarProject) ? "（VCC に登録されたアバターのプロジェクトがありません）" : _avatarProject);
+                if (GUILayout.Button("フォルダを選択…", GUILayout.Width(110)))
                 {
                     string folder = EditorUtility.OpenFolderPanel("アバターのプロジェクト", _avatarProject ?? "", "");
                     if (!string.IsNullOrEmpty(folder)) { _avatarProject = folder; _avatarCandidates = null; }
@@ -453,7 +453,7 @@ namespace MmdWorld.EditorTools
                 Show("取り込めませんでした: " + result.error, MessageType.Error);
                 return;
             }
-            Show($"{result.prefab.name} を{(role == AvatarImporter.Role.Preview ? "お手本" : "枠のアバター")}に取り込みました（写したファイル {result.copied}、ワールドに元からあったもの {result.skipped}" +
+            Show($"{result.prefab.name} を{(role == AvatarImporter.Role.Preview ? "お手本" : "枠のアバター")}に取り込みました（コピーしたファイル {result.copied}、ワールドに元からあったもの {result.skipped}" +
                  (result.packages.Count > 0 ? "、入れたパッケージ " + string.Join("、", result.packages) : "") + "）。" +
                  (result.messages.Count > 0 ? "\n" + string.Join("\n", result.messages) : "") + "\n「ワールドを組み立て直す」でシーンに反映されます", MessageType.Info);
         }
@@ -465,7 +465,7 @@ namespace MmdWorld.EditorTools
             {
                 using (new EditorGUI.DisabledScope(songs.Count == 0))
                 {
-                    if (GUILayout.Button(new GUIContent("JSON に書き出す", "題名・モーション・音声・音のずれ・立ち位置のずれなどを書き出す。素材はパスと GUID で指すだけ")))
+                    if (GUILayout.Button(new GUIContent("JSON に書き出す", "題名・モーション・音声・音のずれ・立ち位置のずれなどを書き出します。素材はパスと GUID で指すだけで、中身は含みません")))
                     {
                         string path = EditorUtility.SaveFilePanel("曲の一覧を書き出す", "", "mmd-world-songs.json", "json");
                         if (!string.IsNullOrEmpty(path))
@@ -476,7 +476,7 @@ namespace MmdWorld.EditorTools
                         }
                         GUIUtility.ExitGUI();
                     }
-                    if (GUILayout.Button(new GUIContent("素材ごと書き出す", "曲の設定とモーション・音声を .unitypackage にまとめる。別のプロジェクトで Import すれば曲がそのまま入る（スクリプトは入れない）")))
+                    if (GUILayout.Button(new GUIContent("素材ごと書き出す", "曲の設定とモーション・音声を .unitypackage にまとめます。別のプロジェクトで Import すると曲がそのまま入ります（スクリプトは含みません）")))
                     {
                         string path = EditorUtility.SaveFilePanel("曲を素材ごと書き出す", "", "mmd-world-songs.unitypackage", "unitypackage");
                         if (!string.IsNullOrEmpty(path))
@@ -488,13 +488,13 @@ namespace MmdWorld.EditorTools
                         GUIUtility.ExitGUI();
                     }
                 }
-                if (GUILayout.Button(new GUIContent("JSON から読み込む", "書き出した JSON の設定を戻す。同じモーションの曲は書き戻し、無ければ JSON が指す素材で曲を作る")))
+                if (GUILayout.Button(new GUIContent("JSON から読み込む", "書き出した JSON の設定を戻します。同じモーションの曲は書き戻し、なければ JSON が指す素材で曲を作ります")))
                 {
                     string path = EditorUtility.OpenFilePanel("曲の一覧を読み込む", "", "json");
                     if (!string.IsNullOrEmpty(path))
                     {
                         var r = MmdWorldExport.ImportJson(path);
-                        Show($"読み込みました: 足した曲 {r.added}、書き戻した曲 {r.updated}" +
+                        Show($"読み込みました: 追加した曲 {r.added}、書き戻した曲 {r.updated}" +
                              (r.missing.Count > 0 ? $"\n見つからなかった素材 {r.missing.Count} 件:\n" + string.Join("\n", r.missing.Take(10)) : ""),
                              r.missing.Count > 0 ? MessageType.Warning : MessageType.Info);
                     }
@@ -505,8 +505,8 @@ namespace MmdWorld.EditorTools
 
         void DrawDropArea()
         {
-            var rect = GUILayoutUtility.GetRect(0, 48, GUILayout.ExpandWidth(true));
-            GUI.Box(rect, ".vmd と音声（wav / mp3 / ogg）をここにドロップ（配布物をまとめてでもよい）\n踊りの .vmd ごとに曲を足す。表情だけの .vmd は踊りに重ね、カメラの .vmd は飛ばす。音声が1つなら全部に付ける", EditorStyles.helpBox);
+            var rect = GUILayoutUtility.GetRect(0, 56, GUILayout.ExpandWidth(true));
+            GUI.Box(rect, ".vmd と音声（wav / mp3 / ogg）をここにドロップしてください（配布物をまとめてドロップできます）\n踊りの .vmd ごとに曲を追加します。表情だけの .vmd は踊りに重ね、カメラの .vmd は読み飛ばします。音声が1つなら全部の曲に付けます", EditorStyles.helpBox);
             var e = Event.current;
             if (!rect.Contains(e.mousePosition) || (e.type != EventType.DragUpdated && e.type != EventType.DragPerform)) return;
 
@@ -529,13 +529,13 @@ namespace MmdWorld.EditorTools
                 var plan = PlanDropped(paths, MmdWorldLibrary.Classify);
                 foreach (var song in plan.Songs)
                     added.Add(MmdWorldLibrary.AddSong(song.vmd, song.audio, song.title, song.face, song.parts).DisplayTitle + (song.parts.Count > 0 ? $"（{song.parts.Count + 1}人）" : ""));
-                string message = $"曲を {added.Count} つ足しました（{string.Join("、", added)}）。";
+                string message = $"{added.Count} 曲を追加しました（{string.Join("、", added)}）。";
                 if (plan.Skipped.Count > 0) message += $"\n曲にしなかったもの: {string.Join("、", plan.Skipped)}。";
                 Show(message + "\n「ワールドを組み立て直す」でシーンに反映されます", added.Count > 0 ? MessageType.Info : MessageType.Warning);
             }
             catch (System.Exception ex)
             {
-                Show("足せませんでした: " + ex.Message, MessageType.Error);
+                Show("追加できませんでした: " + ex.Message, MessageType.Error);
             }
         }
 
@@ -591,7 +591,7 @@ namespace MmdWorld.EditorTools
                 plan.Songs.Add(new PlannedSong { title = title, vmd = members[0], parts = members.Skip(1).ToList(), audio = audio, face = face });
             }
             if (dances.Count == 0)
-                foreach (var face in faces) plan.Skipped.Add($"{Path.GetFileName(face)}（表情だけのモーション。踊りの .vmd と一緒にドロップする）");
+                foreach (var face in faces) plan.Skipped.Add($"{Path.GetFileName(face)}（表情だけのモーションです。踊りの .vmd と一緒にドロップしてください）");
             return plan;
         }
 
@@ -640,7 +640,7 @@ namespace MmdWorld.EditorTools
         void DrawDancers(MmdWorldSettings settings, List<DanceSong> songs)
         {
             EditorGUILayout.LabelField("お手本のアバター", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("舞台の奥で曲に合わせて踊るモデル（Humanoid の FBX や prefab）。空なら付属の人形。\n" +
+            EditorGUILayout.HelpBox("舞台の奥で曲に合わせて踊るモデル（Humanoid の FBX や prefab）です。空のときは付属の人形が踊ります。\n" +
                 "購入したアバターをワールドに入れて公開すると、多くの規約で再配布にあたります。公開するワールドでは、規約で許されたものだけを使ってください。", MessageType.None);
 
             for (int i = 0; i < settings.previewDancers.Count; i++)
@@ -654,7 +654,7 @@ namespace MmdWorld.EditorTools
                 }
                 if (settings.previewDancers[i] != null) DrawAvatarCheck(CheckAvatar(settings.previewDancers[i]));
             }
-            if (GUILayout.Button("＋ お手本を足す")) { Undo.RecordObject(settings, "お手本"); settings.previewDancers.Add(null); Save(settings); }
+            if (GUILayout.Button("＋ お手本を追加")) { Undo.RecordObject(settings, "お手本"); settings.previewDancers.Add(null); Save(settings); }
         }
 
         // ---- 枠で踊らせるアバター ----
@@ -662,7 +662,7 @@ namespace MmdWorld.EditorTools
         void DrawSlotAvatars(MmdWorldSettings settings, List<DanceSong> songs)
         {
             EditorGUILayout.LabelField("枠で踊らせるアバター（ワールドに入れる）", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("ワールドに入れておき、人と同じ枠で踊らせるアバター。どの枠で踊らせるかは、ワールドの中でタブレットの「選ぶ」から決めます（人が入っている枠には出ません）。\n" +
+            EditorGUILayout.HelpBox("ワールドに入れておき、人と同じ枠で踊らせるアバターです。どの枠で踊らせるかは、ワールドの中でパネル（タブレット）の左の一覧からアバターを選び、枠を押して決めます（人が入っている枠には出ません）。\n" +
                 "VRChat のアバターの prefab もそのまま使えます（Avatar Descriptor などワールドで使えない部品は組み立てのときに外し、揺れものは残します）。シェーダーが lilToon ならワールドのプロジェクトにも lilToon を入れてください。\n" +
                 "ワールドを公開すると、入れたアバターのデータも来た人に配られます。購入したアバターの多くは規約でこれを禁じているので、公開するワールドでは規約で許されたものだけを使ってください。", MessageType.None);
 
@@ -677,7 +677,7 @@ namespace MmdWorld.EditorTools
                 }
                 if (settings.slotAvatars[i] != null) DrawAvatarCheck(CheckAvatar(settings.slotAvatars[i]));
             }
-            if (GUILayout.Button("＋ 枠で踊らせるアバターを足す")) { Undo.RecordObject(settings, "枠のアバター"); settings.slotAvatars.Add(null); Save(settings); }
+            if (GUILayout.Button("＋ 枠で踊らせるアバターを追加")) { Undo.RecordObject(settings, "枠のアバター"); settings.slotAvatars.Add(null); Save(settings); }
         }
 
         static void DrawAvatarCheck(MmdWorldLibrary.AvatarCheck check)
@@ -687,9 +687,9 @@ namespace MmdWorld.EditorTools
                 EditorGUILayout.HelpBox("Humanoid ではありません。モデルの Rig を Humanoid にしてください（このままでは置かれません）", MessageType.Error);
                 return;
             }
-            string face = !check.HasFaceMesh ? "表情のメッシュ（Body）が無いので表情は動きません"
-                : $"表情 {check.MorphsFound}/{check.MorphsWanted}" + (check.Missing.Count > 0 ? $"（無いもの: {string.Join("、", check.Missing.Take(8))}{(check.Missing.Count > 8 ? " ほか" : "")}）" : "");
-            if (check.IsLocalOnly) face += "\nAssets/LocalOnly/ のモデルです。リポジトリに入らないので、ほかの人の手元ではシーンから抜けます";
+            string face = !check.HasFaceMesh ? "表情のメッシュ（Body）がないため、表情は動きません"
+                : $"表情 {check.MorphsFound}/{check.MorphsWanted}" + (check.Missing.Count > 0 ? $"（足りないもの: {string.Join("、", check.Missing.Take(8))}{(check.Missing.Count > 8 ? " ほか" : "")}）" : "");
+            if (check.IsLocalOnly) face += "\nAssets/LocalOnly/ のモデルです。リポジトリに入らないため、ほかの人の手元ではシーンから抜けます";
             EditorGUILayout.HelpBox(face, check.HasFaceMesh && check.MorphsFound == check.MorphsWanted ? MessageType.Info : MessageType.Warning);
         }
 
@@ -698,7 +698,7 @@ namespace MmdWorld.EditorTools
         void DrawPedestals(MmdWorldSettings settings)
         {
             EditorGUILayout.LabelField("着替えの台（アバター ID）", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("VRChat にアップロード済みで公開（Public）のアバターの ID（avtr_...）。触るとそのアバターに着替えられる台が置かれます。", MessageType.None);
+            EditorGUILayout.HelpBox("VRChat にアップロード済みで、公開（Public）のアバターの ID（avtr_...）です。触るとそのアバターに着替えられる台が置かれます。", MessageType.None);
             for (int i = 0; i < settings.pedestalAvatarIds.Count; i++)
             {
                 using (new EditorGUILayout.HorizontalScope())
@@ -710,9 +710,9 @@ namespace MmdWorld.EditorTools
                 }
                 string current = settings.pedestalAvatarIds[i];
                 if (!string.IsNullOrEmpty(current) && !MmdWorldLibrary.IsValidAvatarId(current))
-                    EditorGUILayout.HelpBox("ID の形が違います（avtr_ と36文字の英数字・ハイフン）", MessageType.Warning);
+                    EditorGUILayout.HelpBox("ID の形式が正しくありません（avtr_ と36文字の英数字・ハイフン）", MessageType.Warning);
             }
-            if (GUILayout.Button("＋ 着替えの台を足す")) { Undo.RecordObject(settings, "着替えの台"); settings.pedestalAvatarIds.Add(""); Save(settings); }
+            if (GUILayout.Button("＋ 着替えの台を追加")) { Undo.RecordObject(settings, "着替えの台"); settings.pedestalAvatarIds.Add(""); Save(settings); }
         }
 
         // ---- ワールド ----
@@ -723,9 +723,9 @@ namespace MmdWorld.EditorTools
             EditorGUI.BeginChangeCheck();
             int slots = EditorGUILayout.IntSlider("踊る人の枠", settings.slotCount, 1, 16);
             float countdown = EditorGUILayout.Slider("カウントダウン（秒）", settings.countdownSeconds, 0f, 10f);
-            bool headFollows = EditorGUILayout.Toggle(new GUIContent("VR で頭も踊りに合わせる", "入れると頭も振り付けどおりに動く（今は視点も一緒に揺れる）。切ると、頭（視点）はヘッドセットのまま、体だけ踊る"), settings.vrHeadFollowsDance);
-            bool faceOverFx = EditorGUILayout.Toggle(new GUIContent("表情を FX より優先する", "踊っている間、アバターの FX レイヤーを止めて、MMD の表情を出す（FX が表情を上書きするアバターでも表情が動く）。FX にある服の切り替えなども、踊っている間は止まる。（ワールドからは戻せない。ほかの人の手元では、降りたあとも FX が止まったままになり、ジェスチャーの表情や服の切り替えが見えなくなる。着替え直すまで戻らない）"), settings.faceOverFx);
-            bool drive = EditorGUILayout.Toggle(new GUIContent("踊りながら動ける", "踊っている間も、スティック・WASD で自分の枠ごと動ける。動いた分は全員に同期され、VR の視点も一緒に動く。止めると枠に戻る"), settings.driveWhileDancing);
+            bool headFollows = EditorGUILayout.Toggle(new GUIContent("VR で頭も踊りに合わせる", "オンにすると、頭も振り付けどおりに動きます（今は視点も一緒に揺れます）。オフにすると、頭（視点）はヘッドセットのまま、体だけ踊ります"), settings.vrHeadFollowsDance);
+            bool faceOverFx = EditorGUILayout.Toggle(new GUIContent("表情を FX より優先する", "踊っている間、アバターの FX レイヤーを止めて、MMD の表情を出します（FX が表情を上書きするアバターでも表情が動きます）。FX にある服の切り替えなども、踊っている間は止まります。（ワールドからは戻せません。ほかの人の手元では、降りたあとも FX が止まったままになり、ジェスチャーの表情や服の切り替えが見えなくなります。着替え直すまで戻りません）"), settings.faceOverFx);
+            bool drive = EditorGUILayout.Toggle(new GUIContent("踊りながら動ける", "踊っている間も、スティック・WASD で自分の枠ごと動けます。動いた分は全員に同期され、VR の視点も一緒に動きます。止めると枠に戻ります"), settings.driveWhileDancing);
             float driveSpeed = settings.driveSpeed, driveRadius = settings.driveRadius;
             using (new EditorGUI.DisabledScope(!drive))
             {
@@ -759,7 +759,7 @@ namespace MmdWorld.EditorTools
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Play で確かめる")) { SaveNow(); PlayModeCheck.Begin(false); }
+                if (GUILayout.Button("Play で確認")) { SaveNow(); PlayModeCheck.Begin(false); }
                 if (GUILayout.Button("VRChat で試す（Build & Test）")) { SaveNow(); DevCommands.BuildAndTest(false); }
             }
         }

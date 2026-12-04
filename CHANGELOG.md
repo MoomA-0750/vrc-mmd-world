@@ -3,13 +3,23 @@
 土台（パッケージ `Packages/io.github.mooma-0750.mmd-world`。0.x では `Assets/MmdWorld` の `Scripts`・`Editor`・`Vmd/Editor`）の版ごとの変更と、作ったワールドを新しい版へ上げるときの「更新のしかた」。
 新しい版を入れる手順は README の「土台を新しくする」。今の版から新しい版までの「更新のしかた」を、古い順に全部行う。
 
+## 1.0.1（2026-12-05）
+
+更新のしかた: 組み立て直すだけ（画面の文言だけの変更。設定・曲の項目とシーンの作りは変えていない）
+
+主な変更:
+
+- ワールドとエディタの画面の日本語を、ふつうのアプリの言い方にそろえた（確かめ・案内は「〜しますか？」「〜しました」の丁寧語、ボタンは短い名詞・動詞、消す→削除、版→バージョン、やめる→キャンセル など）。一覧は `docs/ui-text-review.md`
+- ワールドの権限の表示を「管理者・操作可・閲覧のみ」、初期の権限の行を「既定: …」にした
+- マネージャーの「枠で踊らせるアバター」の説明が、ワールドに無い「選ぶ」ボタンを指していたのを、パネルの左の一覧から選ぶ、に直した
+
 ## 1.0.0（2026-12-01）
 
 更新のしかた（0.x から。作る人の手作業が要る）:
 
 - 土台の置き場所が `Assets/MmdWorld` の `Scripts`・`Editor`・`Vmd/Editor` から、パッケージ `Packages/io.github.mooma-0750.mmd-world` に変わった。曲（`Assets/MmdWorld/Songs`）・設定（`Assets/MmdWorld/Settings.asset`）・組み立てでできるもの（`Generated`・シーン）・アバター（`Assets/LocalOnly`）はそのまま使える（ファイルの GUID は変えていないので、シーン・設定・曲の参照は切れない）
 - VCC（または ALCOM）で入れる: VPM のリポジトリを足して「MMD World」を入れる。前の置き場所に残った 0.x の土台のファイルは、入れるときに VCC が消す（`legacyFiles`。土台のファイルだけで、自分で置いたファイルは消さない）
-- .unitypackage で入れる: **先に** `Assets/MmdWorld/Scripts`・`Assets/MmdWorld/Editor`・`Assets/MmdWorld/Vmd/Editor` を消してから、この版の .unitypackage を Import する（消さずに Import すると、同じ GUID のファイルが前の置き場所に残り、コンパイルできないことがある）。消し忘れたら、マネージャーに赤い知らせと「前の置き場所の土台を消す」ボタン（0.x の土台のファイルだけを消す）が出るので、押したあとにもう一度 Import する。`Assets/MmdWorld/Vmd` フォルダは、空なら消してよい
+- .unitypackage で入れる: **先に** `Assets/MmdWorld/Scripts`・`Assets/MmdWorld/Editor`・`Assets/MmdWorld/Vmd/Editor` を消してから、この版の .unitypackage を Import する（消さずに Import すると、同じ GUID のファイルが前の置き場所に残り、コンパイルできないことがある）。消し忘れたら、マネージャーに赤い知らせと「前の場所にある土台のファイルを削除」ボタン（1.0.0 では「前の置き場所の土台を消す」。0.x の土台のファイルだけを消す）が出るので、押したあとにもう一度 Import する。`Assets/MmdWorld/Vmd` フォルダは、空なら消してよい
 - どちらも、入れたあとにマネージャーの案内に従って組み立て直す
 
 主な変更:

@@ -256,13 +256,13 @@ namespace MmdWorld.EditorTools
             if (version == Application.unityVersion) return EditorApplication.applicationPath;
             string hub = $"C:/Program Files/Unity/Hub/Editor/{version}/Editor/Unity.exe";
             if (File.Exists(hub)) return hub;
-            throw new Exception($"アバターのプロジェクトの Unity {version} が見つからない（Unity Hub で入れる）");
+            throw new Exception($"アバターのプロジェクトの Unity {version} が見つかりません（Unity Hub でインストールしてください）");
         }
 
         /// <summary>書き出しの Unity を起動する（終わるのは Poll で待つ）。</summary>
         public static Job Start(string project, Candidate candidate, Role role)
         {
-            if (!IsAvatarProject(project)) throw new Exception("VRChat のアバター用のプロジェクトではない: " + project);
+            if (!IsAvatarProject(project)) throw new Exception("VRChat のアバター用のプロジェクトではありません: " + project);
             if (IsOpen(project)) throw new Exception("アバターのプロジェクトが Unity で開かれています。閉じてからもう一度押してください");
             string exe = UnityFor(project);
             // 書き出し用のスクリプトを一時的に置く
@@ -316,7 +316,7 @@ namespace MmdWorld.EditorTools
         {
             string safe = ImportName(job, manifest);
             string root = $"{ImportRoot}/{safe}";
-            if (!manifest.baked) result.messages.Add("NDMF が無いプロジェクトなので、Modular Avatar などは適用せずにそのまま取り込んだ");
+            if (!manifest.baked) result.messages.Add("NDMF がないプロジェクトのため、Modular Avatar などは適用せずにそのまま取り込みました");
 
             // パッケージ（Packages/ の下）のものは、見た目に要るもの（シェーダー・マテリアル）を含むパッケージだけを、フォルダごと Assets/LocalOnly の下に写す。
             // vrc-get でワールドのプロジェクトに入れると、リポジトリの vpm-manifest が変わってしまうので使わない。
@@ -329,7 +329,7 @@ namespace MmdWorld.EditorTools
                 bool render = manifest.files.Any(f => f.StartsWith($"Packages/{pkg.name}/") && RenderExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()));
                 if (!render)
                 {
-                    result.messages.Add($"パッケージ {pkg.name} は見た目に関係しないので入れない（{string.Join("、", manifest.files.Where(f => f.StartsWith($"Packages/{pkg.name}/")).Select(Path.GetFileName).Take(3))}）");
+                    result.messages.Add($"パッケージ {pkg.name} は見た目に関係しないため、入れませんでした（{string.Join("、", manifest.files.Where(f => f.StartsWith($"Packages/{pkg.name}/")).Select(Path.GetFileName).Take(3))}）");
                     continue;
                 }
                 copyPackages.Add(pkg.name);
@@ -399,7 +399,7 @@ namespace MmdWorld.EditorTools
                 string replaced = Regex.Replace(text, @"guid: ([0-9a-f]{32})", m => remap.TryGetValue(m.Groups[1].Value, out var g) ? "guid: " + g : m.Value);
                 if (replaced != text) File.WriteAllText(path, replaced);
             }
-            if (remap.Count > 0) result.messages.Add($"前に取り込んだアバターの生成物と GUID が重なったので、{remap.Count} 個を付け替えた");
+            if (remap.Count > 0) result.messages.Add($"前に取り込んだアバターの生成物と GUID が重なったため、{remap.Count} 個を付け替えました");
             foreach (string pkg in copyPackages)
             {
                 // シェーダーの include などが相対パスなので、フォルダの形のまま写す。スクリプトは写さない
@@ -411,7 +411,7 @@ namespace MmdWorld.EditorTools
             AssetDatabase.Refresh();
             string prefabPath = $"{root}/{safe}.prefab";
             result.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-            if (result.prefab == null) throw new Exception("取り込んだ prefab を読めない: " + prefabPath);
+            if (result.prefab == null) throw new Exception("取り込んだ prefab を読み込めません: " + prefabPath);
 
             var settings = MmdWorldSettings.LoadOrCreate();
             Undo.RecordObject(settings, "アバターの取り込み");

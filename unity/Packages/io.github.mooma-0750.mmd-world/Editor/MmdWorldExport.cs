@@ -214,7 +214,7 @@ namespace MmdWorld.EditorTools
             string path = EditorUtility.SaveFilePanel("土台を書き出す", "", "MmdWorld-framework-" + MmdWorldVersion.Version + ".unitypackage", "unitypackage");
             if (string.IsNullOrEmpty(path)) return;
             var assets = ExportFramework(path);
-            EditorUtility.DisplayDialog("土台を書き出しました", $"土台 {MmdWorldVersion.Version} の {assets.Count} ファイルを書き出しました（曲・アバター・シーン・設定は入れていません）。\n{path}", "OK");
+            EditorUtility.DisplayDialog("土台を書き出しました", $"土台 {MmdWorldVersion.Version} の {assets.Count} ファイルを書き出しました（曲・アバター・シーン・設定は含みません）。\n{path}", "OK");
         }
     }
 }

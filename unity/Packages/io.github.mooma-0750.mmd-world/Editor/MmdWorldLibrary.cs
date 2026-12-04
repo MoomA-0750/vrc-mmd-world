@@ -41,12 +41,12 @@ namespace MmdWorld.EditorTools
         /// </summary>
         public static bool InstallAvatarSdkDll()
         {
-            string picked = EditorUtility.OpenFilePanel("アバター SDK の VRCSDK3A.dll を選ぶ（アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/）",
+            string picked = EditorUtility.OpenFilePanel("アバター SDK の VRCSDK3A.dll を選択（アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/）",
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "dll");
             if (string.IsNullOrEmpty(picked)) return false;
             if (!string.Equals(Path.GetFileName(picked), "VRCSDK3A.dll", StringComparison.OrdinalIgnoreCase))
             {
-                EditorUtility.DisplayDialog("VR 用の部品", "VRCSDK3A.dll を選んでください（選んだのは " + Path.GetFileName(picked) + "）", "OK");
+                EditorUtility.DisplayDialog("VR 用の部品", "VRCSDK3A.dll を選択してください（選択したファイル: " + Path.GetFileName(picked) + "）", "OK");
                 return false;
             }
             Directory.CreateDirectory(AvatarSdkDir);
@@ -109,8 +109,8 @@ namespace MmdWorld.EditorTools
             if (!IsVmdFile(vmdPath) || !File.Exists(vmdPath)) throw new ArgumentException(".vmd が見つかりません: " + vmdPath);
             var kind = Classify(vmdPath);
             if (kind != VmdKind.Dance)
-                throw new ArgumentException($"{Path.GetFileName(vmdPath)} は{KindName(kind)}なので、曲にはできません" +
-                                            (kind == VmdKind.Face ? "（踊りの .vmd と一緒にドロップするか、曲の「表情」に入れる）" : ""));
+                throw new ArgumentException($"{Path.GetFileName(vmdPath)} は{KindName(kind)}のため、曲にできません" +
+                                            (kind == VmdKind.Face ? "（踊りの .vmd と一緒にドロップするか、曲の「表情」に入れてください）" : ""));
             if (!string.IsNullOrEmpty(facePath) && (!IsVmdFile(facePath) || !File.Exists(facePath)))
                 throw new ArgumentException("表情の .vmd が見つかりません: " + facePath);
             foreach (var part in partPaths ?? new string[0])
@@ -194,7 +194,7 @@ namespace MmdWorld.EditorTools
             string folder = string.IsNullOrEmpty(settings.autoAddFolder) ? SongsDir : settings.autoAddFolder.TrimEnd('/');
             if (!AssetDatabase.IsValidFolder(folder))
             {
-                skipped.Add($"フォルダ {folder} が無い");
+                skipped.Add($"フォルダ {folder} がありません");
                 return result;
             }
             var used = new HashSet<string>(AssetDatabase.FindAssets("t:" + nameof(DanceSong))

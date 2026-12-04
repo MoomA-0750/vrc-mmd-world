@@ -76,7 +76,7 @@ namespace MmdWorld.EditorTools
             var songs = _songs;
             if (songs.Count == 0)
             {
-                EditorGUILayout.HelpBox("曲がありません。マネージャーで曲を足してください", MessageType.Info);
+                EditorGUILayout.HelpBox("曲がありません。マネージャーで曲を追加してください", MessageType.Info);
                 return;
             }
             if (_song == null || !songs.Contains(_song)) SetSong(songs[0]);
@@ -108,7 +108,7 @@ namespace MmdWorld.EditorTools
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUI.BeginChangeCheck();
-                float value = EditorGUILayout.FloatField(new GUIContent("音のずれ（秒）", "音をモーションより何秒遅らせるか。音が早いときは +"), _offset);
+                float value = EditorGUILayout.FloatField(new GUIContent("音のずれ（秒）", "音をモーションより何秒遅らせるか。音が早いときは + にします"), _offset);
                 foreach (var step in new[] { -0.1f, -0.01f, 0.01f, 0.1f })
                     if (GUILayout.Button((step > 0 ? "+" : "−") + Mathf.Abs(step).ToString("0.00"), GUILayout.Width(48))) value += step;
                 if (EditorGUI.EndChangeCheck())
@@ -120,11 +120,11 @@ namespace MmdWorld.EditorTools
             using (new EditorGUILayout.HorizontalScope())
             {
                 bool changed = !Mathf.Approximately(_offset, _song.audioOffset);
-                EditorGUILayout.LabelField(changed ? $"曲に入っている値: {_song.audioOffset:0.000} 秒" : "曲に入っている値と同じ", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(changed ? $"曲に保存されている値: {_song.audioOffset:0.000} 秒" : "曲に保存されている値と同じです", EditorStyles.miniLabel);
                 using (new EditorGUI.DisabledScope(!changed))
                 {
                     if (GUILayout.Button("元に戻す", GUILayout.Width(80))) _offset = _song.audioOffset;
-                    if (GUILayout.Button("曲に入れる", GUILayout.Width(80)))
+                    if (GUILayout.Button("曲に保存", GUILayout.Width(80)))
                     {
                         Undo.RecordObject(_song, "音のずれ");
                         _song.audioOffset = _offset;
@@ -199,17 +199,17 @@ namespace MmdWorld.EditorTools
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button(_playing ? "■ 止める" : "▶ ここから再生", GUILayout.Width(120), GUILayout.Height(24)))
+                if (GUILayout.Button(_playing ? "■ 停止" : "▶ ここから再生", GUILayout.Width(120), GUILayout.Height(24)))
                 {
                     if (_playing) Stop(); else Play(_cursor);
                 }
                 GUILayout.Label($"{Format(CurrentTime())} / {Format(_song.motion.length)}", GUILayout.Width(120));
                 EditorGUI.BeginChangeCheck();
-                _model = (GameObject)EditorGUILayout.ObjectField(new GUIContent("踊らせるモデル", "シーンの Humanoid のモデル（お手本など）。再生中・再生位置を動かしたときに、そのときのポーズにする。空ならシーンのお手本を探す"), _model, typeof(GameObject), true);
+                _model = (GameObject)EditorGUILayout.ObjectField(new GUIContent("踊らせるモデル", "シーンの Humanoid のモデル（お手本など）です。再生中や再生位置を動かしたときに、その時刻のポーズにします。空のときはシーンのお手本を使います"), _model, typeof(GameObject), true);
                 if (EditorGUI.EndChangeCheck()) SampleModel(CurrentTime());
             }
-            EditorGUILayout.HelpBox("音の山（拍）と、動きの山（振りの区切り）がそろうように、ずれを変える。音が動きより早く聞こえるときは + にする。" +
-                                    "再生すると、シーンのモデルが踊り、音声もずれを入れて鳴る（Scene ビューか Game ビューで見る）。", MessageType.None);
+            EditorGUILayout.HelpBox("音の山（拍）と、動きの山（振りの区切り）がそろうように、ずれを調整します。音が動きより早く聞こえるときは + にします。" +
+                                    "再生すると、シーンのモデルが踊り、音声もずれを入れて鳴ります（Scene ビューか Game ビューで確認できます）。", MessageType.None);
         }
 
         float CurrentTime() => _playing ? _playFrom + (float)(EditorApplication.timeSinceStartup - _playStartedAt) : _cursor;
@@ -280,7 +280,7 @@ namespace MmdWorld.EditorTools
             _envelope = AudioEnvelope(_song.audio, out string audioProblem);
             _motion = MotionActivity(_song.motion);
             if (audioProblem != null) _problem = audioProblem;
-            else if (_motion.Length == 0) _problem = "モーションの動きを読めませんでした（Humanoid のクリップではない）";
+            else if (_motion.Length == 0) _problem = "モーションの動きを読み込めませんでした（Humanoid のクリップではありません）";
         }
 
         /// <summary>音声の絶対値の最大を、EnvelopeRate 個/秒にまとめる（0〜1）。</summary>
@@ -289,14 +289,14 @@ namespace MmdWorld.EditorTools
             problem = null;
             if (clip.loadType != AudioClipLoadType.DecompressOnLoad)
             {
-                problem = "音声の波形を読むには、音声の Import Settings で Load Type を Decompress On Load にする必要があります（再生はできます）";
+                problem = "音声の波形を読むには、音声の Import Settings で Load Type を Decompress On Load にしてください（再生はできます）";
                 return new float[0];
             }
             if (clip.loadState != AudioDataLoadState.Loaded) clip.LoadAudioData();
             var data = new float[clip.samples * clip.channels];
             if (!clip.GetData(data, 0))
             {
-                problem = "音声の波形を読めませんでした（再生はできます）";
+                problem = "音声の波形を読み込めませんでした（再生はできます）";
                 return new float[0];
             }
             int perBin = Mathf.Max(1, clip.frequency / EnvelopeRate);

@@ -123,9 +123,9 @@ namespace MmdWorld.EditorTools
             foreach (var song in MmdWorldLibrary.Songs())
             {
                 if (!MmdWorldLibrary.IsDance(song))
-                    Debug.LogWarning($"[MmdWorld] 「{song.DisplayTitle}」は踊りのモーションではない（表情だけ・カメラなど）ので飛ばす。マネージャーで消すか、踊りの曲の「表情」に入れる");
+                    Debug.LogWarning($"[MmdWorld] 「{song.DisplayTitle}」は踊りのモーションではない（表情だけ・カメラなど）ため、読み飛ばしました。マネージャーで削除するか、踊りの曲の「表情」に入れてください");
                 else if (MmdWorldLibrary.Segments(song).Count == 0)
-                    Debug.LogWarning($"[MmdWorld] 「{song.DisplayTitle}」はモーションが短すぎる（区切りが無い）ので飛ばす");
+                    Debug.LogWarning($"[MmdWorld] 「{song.DisplayTitle}」はモーションが短すぎる（区切りがない）ため、読み飛ばしました");
                 else songs.Add(song);
             }
             Debug.Log($"[MmdWorld] 曲 {songs.Count} 件: {string.Join(", ", songs.Select(s => s.DisplayTitle))}");
@@ -141,7 +141,7 @@ namespace MmdWorld.EditorTools
             if (_trackingControlType == null && !_warnedTrackingControl)
             {
                 // 使い回すと Controller を作らないので、部品が無い知らせはここで出す
-                Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl が無いので、VR では踊りが頭・手・足のトラッキングに上書きされる。アバターの SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れる（README）");
+                Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl がないため、VR では踊りが頭・手・足のトラッキングに上書きされます。アバター SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れてください（README）");
                 _warnedTrackingControl = true;
             }
             // 曲 × パート（複数人のモーションなら、枠1・枠2 … が踊るそれぞれの .vmd）を「トラック」として並べる。1人の曲は1トラック
@@ -526,7 +526,7 @@ namespace MmdWorld.EditorTools
             if (type == null)
             {
                 if (!_warnedTrackingControl)
-                    Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl が無いので、VR では踊りが頭・手・足のトラッキングに上書きされる。アバターの SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れる（README）");
+                    Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl がないため、VR では踊りが頭・手・足のトラッキングに上書きされます。アバター SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れてください（README）");
                 _warnedTrackingControl = true;
                 return;
             }
@@ -566,13 +566,13 @@ namespace MmdWorld.EditorTools
         {
             int choice = EditorUtility.DisplayDialogComplex("VR 用の部品がありません",
                 "アバター SDK の VRCSDK3A.dll がこのプロジェクトにありません。\n" +
-                "このまま組み立てると、VR では踊りが体に乗らず（その場で足踏みのようになる）、降りてもトラッキングが戻りません。\n\n" +
-                "アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/VRCSDK3A.dll を選ぶと、Assets/LocalOnly/ に写して使います（リポジトリには入りません）。",
-                "DLL を選んで入れる", "やめる", "このまま組み立てる");
+                "このまま組み立てると、VR では踊りが体に乗らず（その場で足踏みのようになります）、降りてもトラッキングが戻りません。\n\n" +
+                "アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/VRCSDK3A.dll を選ぶと、Assets/LocalOnly/ にコピーして使います（リポジトリには入りません）。\n\nこのまま組み立てますか？",
+                "DLL を追加…", "キャンセル", "このまま組み立てる");
             if (choice == 2) return true;
             if (choice == 1) return false;
             if (!MmdWorldLibrary.InstallAvatarSdkDll()) return false;
-            EditorUtility.DisplayDialog("VR 用の部品", "VRCSDK3A.dll を入れました。スクリプトの読み込みが終わったら、もう一度組み立ててください。", "OK");
+            EditorUtility.DisplayDialog("VR 用の部品", "VRCSDK3A.dll を追加しました。スクリプトの読み込みが終わったら、もう一度組み立ててください。", "OK");
             return false;
         }
 
@@ -626,7 +626,7 @@ namespace MmdWorld.EditorTools
         {
             var usable = models.Where(m => m != null && IsHumanoid(m)).ToList();
             foreach (var m in models.Where(m => m != null && !IsHumanoid(m)))
-                Debug.LogWarning($"[MmdWorld] お手本の {m.name} は Humanoid ではないので置かない");
+                Debug.LogWarning($"[MmdWorld] お手本の {m.name} は Humanoid ではないため、置きませんでした");
             if (usable.Count == 0) usable.Add(mannequin);
 
             var animators = new List<Animator>();
@@ -656,7 +656,7 @@ namespace MmdWorld.EditorTools
             var result = new List<Animator>();
             var usable = models.Where(m => m != null && IsHumanoid(m)).Distinct().ToList();
             foreach (var m in models.Where(m => m != null && !IsHumanoid(m)))
-                Debug.LogWarning($"[MmdWorld] 枠で踊らせるアバターの {m.name} は Humanoid ではないので置かない");
+                Debug.LogWarning($"[MmdWorld] 枠で踊らせるアバターの {m.name} は Humanoid ではないため、置きませんでした");
             if (usable.Count == 0) return result;
 
             var root = new GameObject("SlotAvatars");
@@ -667,7 +667,7 @@ namespace MmdWorld.EditorTools
                 // prefab のインスタンスのままだと部品を外せないことがあるので、結び付きを解く（シーンは毎回作り直すので困らない）
                 PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
                 int removed = StripAvatarOnlyComponents(go);
-                if (removed > 0) Debug.Log($"[MmdWorld] {model.name} からワールドで使えない部品を {removed} 個外した");
+                if (removed > 0) Debug.Log($"[MmdWorld] {model.name} からワールドで使えない部品を {removed} 個外しました");
                 var animator = go.GetComponent<Animator>();
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
@@ -737,7 +737,7 @@ namespace MmdWorld.EditorTools
                 string id = raw?.Trim();
                 if (!MmdWorldLibrary.IsValidAvatarId(id))
                 {
-                    if (!string.IsNullOrEmpty(id)) Debug.LogWarning("[MmdWorld] アバター ID の形が違うので台を置かない: " + id);
+                    if (!string.IsNullOrEmpty(id)) Debug.LogWarning("[MmdWorld] アバター ID の形式が正しくないため、着替えの台を置きませんでした: " + id);
                     continue;
                 }
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -775,7 +775,7 @@ namespace MmdWorld.EditorTools
             }
             else if (roots.Any(r => r.GetComponentInChildren<DanceSystem>(true) != null))
             {
-                Debug.Log("[MmdWorld] 前の版で組み立てたシーンなので、VRCWorld と明かりのほかは作り直す");
+                Debug.Log("[MmdWorld] 前のバージョンで組み立てたシーンのため、VRCWorld と明かりのほかは作り直します");
                 foreach (var r in roots)
                     if (r.GetComponentInChildren<VRC.SDKBase.VRC_SceneDescriptor>(true) == null && r.GetComponent<Light>() == null)
                         Object.DestroyImmediate(r);
@@ -990,7 +990,7 @@ namespace MmdWorld.EditorTools
                 var label = AddButton(d.text, d.evt, d.key, -cellW * 1.5f + cellW * d.col, top - cellH * d.row, cellW - 8f, cellH - 10f, d.onTablet, -1, 12);
                 if (d.evt == "ToggleInPlace") ui.inPlaceLabels.Add(label);
             }
-            var hint = UiText(canvas, "Hint", "枠の「空き」を押すとそこで踊る（自分の枠をもう一度押すとやめる）。左でアバターを選んでから枠を押すと、その枠に置く", 9, new Vector2(0f, -148f), new Vector2(360f, 34f));
+            var hint = UiText(canvas, "Hint", "枠の「空き」を押すと、そこで踊ります（自分の枠をもう一度押すとやめます）。左でアバターを選んでから枠を押すと、その枠に置きます", 9, new Vector2(0f, -148f), new Vector2(360f, 34f));
             hint.horizontalOverflow = HorizontalWrapMode.Wrap;
             hint.color = new Color(0.8f, 0.8f, 0.85f);
 

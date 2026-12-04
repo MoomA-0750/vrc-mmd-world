@@ -57,7 +57,7 @@ namespace MmdWorld
 
         public string LevelName(int level)
         {
-            return level >= Manager ? "管理" : level >= Operator ? "操作できる" : "見るだけ";
+            return level >= Manager ? "管理者" : level >= Operator ? "操作可" : "閲覧のみ";
         }
 
         /// <summary>その人の権限を次へ送る（操作 → 見るだけ → 管理 → 操作）。自分が管理でなければ、マスターには何もしない。</summary>

@@ -801,7 +801,7 @@ namespace MmdWorld
             if (pressedArgument < 0 || permissions == null) return;
             if (!permissions.LocalCanManage())
             {
-                Denied("権限を変えられるのは管理の人だけです");
+                Denied("権限を変更できるのは管理者だけです");
                 return;
             }
             UpdatePlayers();
@@ -814,7 +814,7 @@ namespace MmdWorld
         bool CanOperate()
         {
             if (permissions == null || permissions.LocalCanOperate()) return true;
-            Denied("操作の権限がありません（見るだけ）");
+            Denied("操作の権限がありません（閲覧のみ）");
             return false;
         }
 
@@ -894,14 +894,14 @@ namespace MmdWorld
                     int index = _modelPage * PerPage(modelRowTexts) + i % PerPage(modelRowTexts);
                     if (index >= SlotAvatarCount())
                     {
-                        text.text = i % PerPage(modelRowTexts) == 0 && SlotAvatarCount() == 0 ? "（ワールドに\nアバター無し）" : "";
+                        text.text = i % PerPage(modelRowTexts) == 0 && SlotAvatarCount() == 0 ? "（アバターが\nありません）" : "";
                         text.color = listDisabledColor;
                         continue;
                     }
                     text.text = SlotAvatarName(index);
                     text.color = index == _armedAvatar ? listCurrentColor : (IsSlotAvatarUsed(index, null) ? listDisabledColor : listTextColor);
                 }
-                SetTexts(modelListHeaders, _armedAvatar >= 0 ? "置く枠を押す" : "モデル " + (_modelPage + 1) + "/" + Pages(SlotAvatarCount(), modelRowTexts) + (permissions != null ? "（押すと人）" : ""));
+                SetTexts(modelListHeaders, _armedAvatar >= 0 ? "置く枠を選択" : "モデル " + (_modelPage + 1) + "/" + Pages(SlotAvatarCount(), modelRowTexts) + (permissions != null ? "（押すと人）" : ""));
             }
         }
 
@@ -920,7 +920,7 @@ namespace MmdWorld
                 int index = _modelPage * per + i % per;
                 if (index == 0)
                 {
-                    text.text = "初期: " + permissions.LevelName(permissions.defaultLevel);
+                    text.text = "既定: " + permissions.LevelName(permissions.defaultLevel);
                     text.color = canManage ? listTextColor : listDisabledColor;
                     continue;
                 }
@@ -930,7 +930,7 @@ namespace MmdWorld
                     text.text = "";
                     continue;
                 }
-                text.text = player.displayName + "\n" + (player.isMaster ? "マスター（管理）" : permissions.LevelName(permissions.LevelOf(player)));
+                text.text = player.displayName + "\n" + (player.isMaster ? "マスター（管理者）" : permissions.LevelName(permissions.LevelOf(player)));
                 text.color = player.isLocal ? listCurrentColor : player.isMaster ? listAvatarColor : (canManage ? listTextColor : listDisabledColor);
             }
             SetTexts(modelListHeaders, "人と権限 " + (_modelPage + 1) + "/" + pages + "（押すとモデル）");
@@ -1044,7 +1044,7 @@ namespace MmdWorld
 
             if (t < start - seekPreroll - 0.01f)
             {
-                SetStatus("はじまるまで " + Mathf.CeilToInt(start - t));
+                SetStatus("開始まで " + Mathf.CeilToInt(start - t));
                 return;
             }
 

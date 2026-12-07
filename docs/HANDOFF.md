@@ -1,6 +1,6 @@
 # 引き継ぎ（今の状態）
 
-2026-12-05 時点。経過の日誌ではなく、区切りごとに上書きする。
+2026-12-08 時点。経過の日誌ではなく、区切りごとに上書きする。
 
 ## 目的
 
@@ -28,6 +28,10 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
   - Windows に送るとき、Windows の作業ツリーの差分（生成物と本人の試しの Settings.asset）を `git stash` に積んで送り、すぐ `git stash pop` で戻した。組み立てで変わった生成物は、前と同じく Windows の作業ツリーに置いたまま（commit しない）
   - push・公開（Release）はしていない（夜間モード。朝以降も温める指示）
 
+- 12-08 画面を日本語と英語の両対応にした（本人の依頼、土台 1.1.0、commit `2cf6e41`・`0e5f38b`）。仕様は `SPEC.md`「画面の言語」、決め方は `docs/decisions.md` 2026-12-08、足し方の決まりは `AGENTS.md`「画面の文言」
+  - Windows の Unity で、コンパイル（U# を含む）・EditMode テスト 22 件・自己テスト（`-mmdLang ja` と `en`）・組み立てが通った。パネル（Play モード、英語と日本語に切り替え）・マネージャー・音のずれの窓の英語の表示を画像で確かめた。タブレット・Inspector・ダイアログと、VRChat の実機で言語の設定を変えたときの切り替えは見ていない
+  - push・公開はしていない（夜間モード）
+
 ## 残っていること
 
 - 本人の判断待ち（確認一覧にある）
@@ -35,7 +39,7 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
 - 重さの直し（cc8b495〜79b74d8、組み立ての使い回し・マネージャーの保存のまとめなど）は済んで確かめ済み。直していない残る課題（スクリプトを変えたあとのコンパイル・読み直し、表情を重ねたクリップの保存 2.8 秒、アバターの取り込み）は `docs/decisions.md` 2026-12-01「組み立て直し・取り込みが遅い…」の「残る課題」。手を付けるときは `PerfProbe`（今は `unity/Assets/MmdWorldDev/Editor`）で前の値を取ってから
 - 確かめていないこと: 0.x の土台が入った作る人のプロジェクトを、実際に 1.0.0 へ上げる流れ（VCC の legacyFiles・.unitypackage の Import）。VCC（ALCOM）から listing を足して入れる流れ（vrc-get では確かめた。ALCOM・VCC の画面からは未確認だが、同じ一覧と zip を使う）
 
-- 画面の日本語の続き（本人の判断待ち）: 1.0.1 の push と公開（`gh workflow run release-vpm.yml`）。日本語・英語の両対応（共通の決まりにあるが、今回の依頼の外。入れるならワールドの中は VRChat の言語の取り方を調べる所から）
+- 本人の判断待ち: 1.1.0 の push と公開（`gh workflow run release-vpm.yml`。1.0.1 は含まれる）。Unity のメニューの項目名を英語に固定した仮決定
 
 ## 次のセッションが最初にやること
 
@@ -44,6 +48,9 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
 - 0.x のプロジェクトからの上げ方を確かめるなら: `git stash` の `before-vpm-move` のころの状態（0.x の置き場所）を写したプロジェクトに、.unitypackage を入れて、マネージャーの知らせと消すボタンを試す
 
 ## 注意
+
+- 画面の文言を足すときは `Localization` の `ja.json`・`en.json` の両方に足し、`python3 tools/vpm/build.py check` で確かめる
+- ワールドの中の文言を足すと `DanceSystem` の項目の定義（`DanceSystem.asset`）が変わるので、Windows で組み立てたあと取り込んで commit する
 
 - Windows の開発機
   - 作業ツリーの `Settings.asset` は本人の試しの状態（Chocolat 入り、commit していない）。Windows から push するときは、前に `$env:TEMP\mmdworld-keep\Settings.asset` へ写し、`git checkout` で戻して push し、写しを戻す（`unity/Packages/packages-lock.json` も Unity が書き換えることがある）
@@ -59,6 +66,6 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
 
 - `SPEC.md`: 仕様（「土台を配る」）
 - `docs/decisions.md`: 判断と経緯（2026-12-01 の2項、2026-12-03 の公開）
-- `CHANGELOG.md`: 土台の版（1.0.0 の「更新のしかた」）
+- `CHANGELOG.md`: 土台の版と「更新のしかた」
 - `README.md`: 「土台を配る・入れる」
 - `AGENTS.md`: 作業の決まり

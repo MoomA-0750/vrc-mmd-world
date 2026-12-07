@@ -30,6 +30,8 @@ VRChat で MMD のモーションを踊れるワールドの土台（`SPEC.md` �
 
 - 12-08 画面を日本語と英語の両対応にした（本人の依頼、土台 1.1.0、commit `2cf6e41`・`0e5f38b`）。仕様は `SPEC.md`「画面の言語」、決め方は `docs/decisions.md` 2026-12-08、足し方の決まりは `AGENTS.md`「画面の文言」
   - Windows の Unity で、コンパイル（U# を含む）・EditMode テスト 22 件・自己テスト（`-mmdLang ja` と `en`）・組み立てが通った。パネル（Play モード、英語と日本語に切り替え）・タブレット・マネージャー・音のずれの窓・Inspector（設定・曲・.vmd）の英語の表示を画像で確かめた。ダイアログと、VRChat の実機で言語の設定を変えたときの切り替えは見ていない
+  - 独立のレビュー（change-reviewer）の指摘を直した: 組み立て直していないワールドのビルドを止める（`RebuildCheck`）・親の名前の `/` を外す。直したあと EditMode テスト 22 件と自己テスト（日英）が通った
+  - Windows の作業ツリーは、送る前に積んだ本人の未 commit の状態（Settings.asset の試し・生成物）を `git stash pop` で戻した。`Generated/BuildKeys.txt` は消した（次の組み立てで全部作り直す）。次に開いたら組み立て直す
   - push・公開はしていない（夜間モード）
 
 ## 残っていること

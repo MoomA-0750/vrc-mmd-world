@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MmdWorld.EditorTools
 {
-    /// <summary>1 曲ぶんの設定。これを置いてから「MMD World/ワールドを組み立てる」を実行すると、ステーションやボタンに反映される。</summary>
+    /// <summary>1 曲ぶんの設定。これを置いてから「MMD World/Build World」を実行すると、ステーションやボタンに反映される。</summary>
     [CreateAssetMenu(menuName = "MMD World/Song", fileName = "NewDanceSong")]
     public sealed class DanceSong : ScriptableObject
     {

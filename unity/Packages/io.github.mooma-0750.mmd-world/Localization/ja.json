@@ -207,6 +207,8 @@
   "undo.slot_avatars": "枠のアバター",
   "undo.pedestals": "着替えの台",
   "undo.avatar_import": "アバターの取り込み",
+  "build.rebuild_required_title": "組み立て直しが必要です",
+  "build.rebuild_required": "土台を新しくしたあと、ワールドを組み立て直していません。このままでは画面の文言が表示されないため、ビルドを中止しました。「MMD World/Build World」で組み立て直してください。",
   "build.skip_not_dance": "「{0}」は踊りのモーションではない（表情だけ・カメラなど）ため、読み飛ばしました。マネージャーで削除するか、踊りの曲の「表情」に入れてください",
   "build.skip_too_short": "「{0}」はモーションが短すぎる（区切りがない）ため、読み飛ばしました",
   "build.no_tracking_control": "VRCAnimatorTrackingControl がないため、VR では踊りが頭・手・足のトラッキングに上書きされます。アバター SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れてください（README）",

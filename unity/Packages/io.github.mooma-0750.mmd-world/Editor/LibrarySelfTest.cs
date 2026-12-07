@@ -453,6 +453,12 @@ namespace MmdWorld.EditorTools
                 check(system.textsJa[DanceSystem.T_play] == "▶ 再生" && system.textsEn[DanceSystem.T_play] == "▶ Play" && system.textsJa.Length == system.textsEn.Length
                       && system.textsEn.All(t => !string.IsNullOrEmpty(t)) && system.fixedTexts.Length == system.fixedTextIds.Length && system.fixedTexts.All(t => t != null)
                       && system.fixedButtons.Length == system.fixedButtonIds.Length && system.fixedButtons.All(b => b != null), "ワールドの画面の日本語と英語の文言が入る");
+                var gate = new RebuildCheck();
+                var texts = system.textsEn;
+                check(gate.OnBuildRequested(VRC.SDKBase.Editor.BuildPipeline.VRCSDKRequestedBuildType.Scene), "組み立てたワールドはビルドできる");
+                system.textsEn = null;
+                check(RebuildCheck.MissingTexts(system), "文言の入っていない（前の版で組み立てた）ワールドを見分ける");
+                system.textsEn = texts;
 
                 // 前の版（シーンを丸ごと作り直していたころ）のシーン: 親が無く、組み立てたものがシーンの直下に並ぶ
                 var root = newRoots[0];

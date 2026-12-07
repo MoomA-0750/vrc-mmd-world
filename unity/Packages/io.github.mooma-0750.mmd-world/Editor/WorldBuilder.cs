@@ -59,7 +59,7 @@ namespace MmdWorld.EditorTools
         const string StationDir = GeneratedDir + "/Station";
         public const string ScenePath = RootDir + "/Scenes/MmdWorld.unity";
         /// <summary>組み立てが作るものをまとめる親の名前。組み立てのたびに、この親ごと作り直す</summary>
-        public const string GeneratedRootName = "MmdWorld (rebuilt on build / 組み立てで作り直す)";
+        public const string GeneratedRootName = "MmdWorld (rebuilt on build - 組み立てで作り直す)";
         /// <summary>1.0 までの親の名前（組み立て直すと今の名前にする）。</summary>
         public const string OldGeneratedRootName = "MmdWorld (組み立てで作り直す)";
         const float SlotSpacing = 1.6f;

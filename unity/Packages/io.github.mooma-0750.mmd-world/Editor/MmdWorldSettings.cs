@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MmdWorld.EditorTools
 {
     /// <summary>
-    /// ワールド全体の設定。マネージャーのウィンドウで編集し、「ワールドを組み立てる」がこれを読む。
+    /// ワールド全体の設定。マネージャーのウィンドウで編集し、「MMD World/Build World」がこれを読む。
     /// 曲は1曲ずつ DanceSong に持つ（ここには入れない）。
     /// </summary>
     public sealed class MmdWorldSettings : ScriptableObject

@@ -207,6 +207,8 @@
   "undo.slot_avatars": "Spot avatars",
   "undo.pedestals": "Avatar pedestals",
   "undo.avatar_import": "Import avatar",
+  "build.rebuild_required_title": "Rebuild required",
+  "build.rebuild_required": "The world hasn't been rebuilt since the framework was updated. The build was stopped because on-screen text would be missing. Rebuild with MMD World > Build World.",
   "build.skip_not_dance": "Skipped \"{0}\": it isn't a dance motion (face only, camera, etc.). Delete it in the Manager, or set it as \"Face\" on a dance song",
   "build.skip_too_short": "Skipped \"{0}\": the motion is too short (no sections)",
   "build.no_tracking_control": "VRCAnimatorTrackingControl is missing, so head, hand, and foot tracking will override the dance in VR. Add the Avatar SDK's VRCSDK3A.dll to Assets/LocalOnly/ (see README)",

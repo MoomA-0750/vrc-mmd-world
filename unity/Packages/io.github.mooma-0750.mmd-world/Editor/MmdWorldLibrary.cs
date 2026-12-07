@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using MmdWorld.L10n;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
@@ -41,12 +42,12 @@ namespace MmdWorld.EditorTools
         /// </summary>
         public static bool InstallAvatarSdkDll()
         {
-            string picked = EditorUtility.OpenFilePanel("アバター SDK の VRCSDK3A.dll を選択（アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/）",
+            string picked = EditorUtility.OpenFilePanel(L.T("library.choose_dll"),
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "dll");
             if (string.IsNullOrEmpty(picked)) return false;
             if (!string.Equals(Path.GetFileName(picked), "VRCSDK3A.dll", StringComparison.OrdinalIgnoreCase))
             {
-                EditorUtility.DisplayDialog("VR 用の部品", "VRCSDK3A.dll を選択してください（選択したファイル: " + Path.GetFileName(picked) + "）", "OK");
+                EditorUtility.DisplayDialog(L.T("build.dll_title"), L.T("library.wrong_dll", Path.GetFileName(picked)), L.T("common.ok"));
                 return false;
             }
             Directory.CreateDirectory(AvatarSdkDir);
@@ -87,10 +88,10 @@ namespace MmdWorld.EditorTools
 
         public static string KindName(VmdKind kind) => kind switch
         {
-            VmdKind.Face => "表情だけのモーション",
-            VmdKind.Camera => "カメラのモーション",
-            VmdKind.Empty => "キーの無いモーション",
-            _ => "踊りのモーション",
+            VmdKind.Face => L.T("library.kind_face"),
+            VmdKind.Camera => L.T("library.kind_camera"),
+            VmdKind.Empty => L.T("library.kind_empty"),
+            _ => L.T("library.kind_dance"),
         };
 
         /// <summary>曲のモーションが踊りのモーションか（表情だけ・カメラの .vmd を曲にしていないか）。</summary>
@@ -106,17 +107,16 @@ namespace MmdWorld.EditorTools
         /// </summary>
         public static DanceSong AddSong(string vmdPath, string audioPath = null, string title = null, string facePath = null, IList<string> partPaths = null)
         {
-            if (!IsVmdFile(vmdPath) || !File.Exists(vmdPath)) throw new ArgumentException(".vmd が見つかりません: " + vmdPath);
+            if (!IsVmdFile(vmdPath) || !File.Exists(vmdPath)) throw new ArgumentException(L.T("library.vmd_not_found", vmdPath));
             var kind = Classify(vmdPath);
             if (kind != VmdKind.Dance)
-                throw new ArgumentException($"{Path.GetFileName(vmdPath)} は{KindName(kind)}のため、曲にできません" +
-                                            (kind == VmdKind.Face ? "（踊りの .vmd と一緒にドロップするか、曲の「表情」に入れてください）" : ""));
+                throw new ArgumentException(L.T(kind == VmdKind.Face ? "library.cannot_be_song_face" : "library.cannot_be_song", Path.GetFileName(vmdPath), KindName(kind)));
             if (!string.IsNullOrEmpty(facePath) && (!IsVmdFile(facePath) || !File.Exists(facePath)))
-                throw new ArgumentException("表情の .vmd が見つかりません: " + facePath);
+                throw new ArgumentException(L.T("library.face_not_found", facePath));
             foreach (var part in partPaths ?? new string[0])
-                if (!IsVmdFile(part) || !File.Exists(part)) throw new ArgumentException("パートの .vmd が見つかりません: " + part);
+                if (!IsVmdFile(part) || !File.Exists(part)) throw new ArgumentException(L.T("library.part_not_found", part));
             if (!string.IsNullOrEmpty(audioPath) && (!IsAudioFile(audioPath) || !File.Exists(audioPath)))
-                throw new ArgumentException("音声ファイル（wav / mp3 / ogg）が見つかりません: " + audioPath);
+                throw new ArgumentException(L.T("library.audio_not_found", audioPath));
 
             title = string.IsNullOrWhiteSpace(title) ? Path.GetFileNameWithoutExtension(vmdPath) : title.Trim();
             string dir = AssetDatabase.GenerateUniqueAssetPath($"{SongsDir}/{SafeName(title)}");
@@ -154,7 +154,7 @@ namespace MmdWorld.EditorTools
             song.face = faceAsset != null ? AssetDatabase.LoadAssetAtPath<AnimationClip>(faceAsset) : null;
             song.parts = partAssets.Select(AssetDatabase.LoadAssetAtPath<AnimationClip>).Where(c => c != null).ToList();
             song.order = Songs().Select(s => s.order).DefaultIfEmpty(-1).Max() + 1;
-            if (song.motion == null) throw new InvalidOperationException(".vmd を取り込めませんでした: " + vmdAsset);
+            if (song.motion == null) throw new InvalidOperationException(L.T("library.vmd_import_failed", vmdAsset));
             AssetDatabase.CreateAsset(song, $"{dir}/{SafeName(title)}.asset");
             AssetDatabase.SaveAssets();
             return song;
@@ -194,7 +194,7 @@ namespace MmdWorld.EditorTools
             string folder = string.IsNullOrEmpty(settings.autoAddFolder) ? SongsDir : settings.autoAddFolder.TrimEnd('/');
             if (!AssetDatabase.IsValidFolder(folder))
             {
-                skipped.Add($"フォルダ {folder} がありません");
+                skipped.Add(L.T("library.folder_not_found", folder));
                 return result;
             }
             var used = new HashSet<string>(AssetDatabase.FindAssets("t:" + nameof(DanceSong))

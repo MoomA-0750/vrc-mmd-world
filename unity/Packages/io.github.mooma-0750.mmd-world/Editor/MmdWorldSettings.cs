@@ -12,51 +12,51 @@ namespace MmdWorld.EditorTools
     {
         public const string AssetPath = "Assets/MmdWorld/Settings.asset";
 
-        [Tooltip("踊る人の枠の数")]
+        /// <summary>踊る人の枠の数</summary>
         [Range(1, 16)] public int slotCount = 4;
 
-        [Tooltip("再生を押してから始まるまでの秒数")]
+        /// <summary>再生を押してから始まるまでの秒数</summary>
         [Range(0f, 10f)] public float countdownSeconds = 3f;
 
-        [Tooltip("お手本として舞台で踊らせる Humanoid のモデル。空のときは付属の人形が踊ります")]
+        /// <summary>お手本として舞台で踊らせる Humanoid のモデル。空のときは付属の人形が踊ります</summary>
         public List<GameObject> previewDancers = new List<GameObject>();
 
-        [Tooltip("ワールドに入れて、人と同じ枠で踊らせるアバター（Humanoid のモデルや VRChat のアバターの prefab）。どの枠で踊らせるかは、ワールドの中でパネルの左の一覧から選びます")]
+        /// <summary>ワールドに入れて、人と同じ枠で踊らせるアバター（Humanoid のモデルや VRChat のアバターの prefab）。どの枠で踊らせるかは、ワールドの中でパネルの左の一覧から選びます</summary>
         public List<GameObject> slotAvatars = new List<GameObject>();
 
-        [Tooltip("VR で踊っているとき、頭も踊りに合わせるか（既定はオン）。今は、オンにすると振り付けの頭の動きで視点も揺れます。オフにすると、頭（視点）はヘッドセットのまま、体だけ踊ります")]
+        /// <summary>VR で踊っているとき、頭も踊りに合わせるか（既定はオン）。今は、オンにすると振り付けの頭の動きで視点も揺れます。オフにすると、頭（視点）はヘッドセットのまま、体だけ踊ります</summary>
         public bool vrHeadFollowsDance = true;
 
-        [Tooltip("踊っている間、アバターの FX レイヤーを止めて、MMD の表情を出すか（既定はオフ）。FX が表情を上書きするアバターでも表情が動きます。FX にある服の切り替えなども、踊っている間は止まります。（ワールドからは戻せません。ほかの人の手元では、降りたあとも FX が止まったままになり、ジェスチャーの表情や服の切り替えが見えなくなります。着替え直すまで戻りません）")]
+        /// <summary>踊っている間、アバターの FX レイヤーを止めて、MMD の表情を出すか（既定はオフ）。FX が表情を上書きするアバターでも表情が動きます。FX にある服の切り替えなども、踊っている間は止まります。（ワールドからは戻せません。ほかの人の手元では、降りたあとも FX が止まったままになり、ジェスチャーの表情や服の切り替えが見えなくなります。着替え直すまで戻りません）</summary>
         public bool faceOverFx = false;
 
-        [Tooltip("踊っている間も、スティック・WASD で自分の枠ごと動き、動いた先で踊り続けられるようにするか（既定はオフ）。動いた分は全員に同期され、VR の視点も一緒に動きます")]
+        /// <summary>踊っている間も、スティック・WASD で自分の枠ごと動き、動いた先で踊り続けられるようにするか（既定はオフ）。動いた分は全員に同期され、VR の視点も一緒に動きます</summary>
         public bool driveWhileDancing = false;
 
-        [Tooltip("踊りながら動く速さ（メートル/秒）")]
+        /// <summary>踊りながら動く速さ（メートル/秒）</summary>
         [Range(0.2f, 4f)] public float driveSpeed = 1.5f;
 
-        [Tooltip("踊りながら、枠の位置からどこまで離れられるか（メートル）")]
+        /// <summary>踊りながら、枠の位置からどこまで離れられるか（メートル）</summary>
         [Range(0.5f, 10f)] public float driveRadius = 4f;
 
-        [Tooltip("組み立てのとき、まだ曲になっていない .vmd を autoAddFolder の下から探して、曲を自動で作るか。オフにすると、マネージャーで追加した曲だけになります")]
+        /// <summary>組み立てのとき、まだ曲になっていない .vmd を autoAddFolder の下から探して、曲を自動で作るか。オフにすると、マネージャーで追加した曲だけになります</summary>
         public bool autoAddSongs;
 
-        [Tooltip("autoAddSongs で .vmd を探すフォルダ（このフォルダの下だけを探します）")]
+        /// <summary>autoAddSongs で .vmd を探すフォルダ（このフォルダの下だけを探します）</summary>
         public string autoAddFolder = "Assets/MmdWorld/Songs";
 
-        [Tooltip("マネージャーで削除した曲のモーション。autoAddSongs がオンでも、これは曲に戻しません")]
+        /// <summary>マネージャーで削除した曲のモーション。autoAddSongs がオンでも、これは曲に戻しません</summary>
         public List<AnimationClip> ignoredMotions = new List<AnimationClip>();
 
-        [Tooltip("着替え用の台に置くアバターの ID（avtr_...）。VRChat にアップロード済みで、公開（Public）のアバターだけが使えます")]
+        /// <summary>着替え用の台に置くアバターの ID（avtr_...）。VRChat にアップロード済みで、公開（Public）のアバターだけが使えます</summary>
         public List<string> pedestalAvatarIds = new List<string>();
 
         /// <summary>設定の形の版。項目の名前や意味を変えたら上げ、Migrate に前の形から移す処理を足す（名前だけ変えるなら [FormerlySerializedAs] でもよい）</summary>
         public const int CurrentDataVersion = 1;
 
-        [Tooltip("この設定のデータのバージョン（土台が読み込むときに今の形に移します。手で変更しないでください）")]
+        /// <summary>この設定のデータのバージョン（土台が読み込むときに今の形に移します。手で変更しないでください）</summary>
         public int dataVersion;
-        [Tooltip("最後にワールドを組み立てたときの土台のバージョン。現在のバージョンと違うと、マネージャーが組み立て直しを促します（手で変更しないでください）")]
+        /// <summary>最後にワールドを組み立てたときの土台のバージョン。現在のバージョンと違うと、マネージャーが組み立て直しを促します（手で変更しないでください）</summary>
         public string builtFrameworkVersion = "";
 
         public static MmdWorldSettings LoadOrCreate()

@@ -4,6 +4,7 @@
     "references": [
         "MmdWorld.Runtime",
         "MmdWorld.Vmd.Editor",
+        "MmdWorld.L10n.Editor",
         "VRC.SDK3",
         "VRC.SDKBase",
         "VRC.SDKBase.Editor",

@@ -1,9 +1,11 @@
 # vrc-mmd-world
 
+画面は日本語と英語に対応している（A UI in Japanese and English）。エディタは OS の言語、ワールドの中は VRChat の言語設定に合わせ、日本語以外は英語になる。メニュー（`MMD World/…`）の項目名はどの言語でも英語。
+
 VRChat の MMD ワールド（曲に合わせて、参加した人のアバターが MMD のモーションで踊る）の土台。
 
 - `.vmd` を Unity に置くと、Humanoid の AnimationClip として取り込まれる（MMD4Mecanim などの外部ツールは使わない）
-- 「MMD World/ワールドを組み立てる」で、曲の一覧からステージ・踊る枠・ステーション・操作パネル・お手本の人形を作り直す
+- 「MMD World/Build World」で、曲の一覧からステージ・踊る枠・ステーション・操作パネル・お手本の人形を作り直す
 - 再生・停止・曲の選択と開始時刻だけを同期し、音・お手本・自分の踊りは各自の手元で時刻から合わせる
 
 ## 前提
@@ -14,7 +16,7 @@ VRChat の MMD ワールド（曲に合わせて、参加した人のアバタ�
 
 ## マネージャー
 
-「MMD World/マネージャー」のウィンドウで、ワールドに入れるものをまとめて扱う。変えたら「ワールドを組み立て直す」でシーンに反映する。
+「MMD World/Manager」のウィンドウで、ワールドに入れるものをまとめて扱う。変えたら「ワールドを組み立て直す」でシーンに反映する。
 
 | 項目 | できること |
 |---|---|
@@ -43,7 +45,7 @@ VR 用の部品（アバター SDK の VRCSDK3A.dll、下の「VR で踊らせ�
 - VCC・ALCOM: リポジトリ `https://mooma-0750.github.io/vrc-mmd-world/index.json` を足し、ワールドのプロジェクトに「MMD World」を入れる
 - .unitypackage: [Releases](https://github.com/MoomA-0750/vrc-mmd-world/releases) から `io.github.mooma-0750.mmd-world-<版>.unitypackage` を落として Import する。`Packages/io.github.mooma-0750.mmd-world` に入る
 
-どちらも、入れたらマネージャー（「MMD World/マネージャー」）で曲を足して「ワールドを組み立て直す」を押す。VR で踊らせるには、上の「VR で踊らせるのに要るもの」の DLL も入れる。
+どちらも、入れたらマネージャー（「MMD World/Manager」）で曲を足して「ワールドを組み立て直す」を押す。VR で踊らせるには、上の「VR で踊らせるのに要るもの」の DLL も入れる。
 
 配るものの作り方（土台を直す側）:
 
@@ -52,13 +54,13 @@ python3 tools/vpm/build.py check   # package.json・MmdWorldVersion.Version・CH
 python3 tools/vpm/build.py build   # out/vpm に VPM の zip・.unitypackage・index.json（VPM のリポジトリの一覧）を作る
 ```
 
-Unity なしで作れる（git で管理しているファイルだけを入れ、同じ中身なら同じ zip になる）。エディタの「MMD World/土台を書き出す（.unitypackage）」でも同じ形の .unitypackage を書き出せる。
+Unity なしで作れる（git で管理しているファイルだけを入れ、同じ中身なら同じ zip になる）。エディタの「MMD World/Export Framework (.unitypackage)」でも同じ形の .unitypackage を書き出せる。
 
 公開は `.github/workflows/release-vpm.yml` を手で動かす（Actions の画面か `gh workflow run release-vpm.yml`）。GitHub Release `v<版>` に zip と .unitypackage を置き、前の一覧に今の版を足した index.json を GitHub Pages に置く。同じ版の Release があれば止まる（同じ版で中身を変えない）。Pages の Source は「GitHub Actions」にしてある。本人用の開発の一覧 [mooma-vpm-dev](https://github.com/MoomA-0750/mooma-vpm-dev)（`https://mooma-0750.github.io/mooma-vpm-dev/index.json`）は、Release の zip を6時間ごとに拾う（すぐ載せるなら `gh workflow run build-listing.yml -R MoomA-0750/mooma-vpm-dev`）。
 
 ## 土台を新しくする（作ったワールドの更新）
 
-組み立ては、シーンの「MmdWorld (組み立てで作り直す)」の中だけを作り直す。飾り・明かり・VRCWorld（出現位置とワールド ID）はこの外に置けば、組み立て直しても土台を新しくしても残る。ギミックの置き場所を変えたいときは、この親ごと動かす（位置と向きは組み立て直しても保つ）。親の中に手で置いたものと、親の中のものを指す参照は、組み立て直すと消える。
+組み立ては、シーンの「MmdWorld (rebuilt on build / 組み立てで作り直す)」の中だけを作り直す。飾り・明かり・VRCWorld（出現位置とワールド ID）はこの外に置けば、組み立て直しても土台を新しくしても残る。ギミックの置き場所を変えたいときは、この親ごと動かす（位置と向きは組み立て直しても保つ）。親の中に手で置いたものと、親の中のものを指す参照は、組み立て直すと消える。
 
 | 何 | どこ | 土台を新しくすると |
 |---|---|---|
@@ -89,7 +91,7 @@ Unity なしで作れる（git で管理しているファイルだけを入れ�
 
 ## 音のずれを合わせる
 
-「MMD World/音のずれを合わせる」（マネージャーの曲の「合わせる…」）のウィンドウで、音のずれ（音をモーションより何秒遅らせるか）を合わせる。
+「MMD World/Align Audio Offset」（マネージャーの曲の「合わせる…」）のウィンドウで、音のずれ（音をモーションより何秒遅らせるか）を合わせる。
 
 - 上に音声の波形、下にモーションの動きの大きさ（Humanoid の筋肉のカーブの変化の合計。振りの止め・跳ねが山になる）を、モーションの時刻でそろえて並べる。ずれを変えると音声の波形が横に動く
 - 「▶ ここから再生」で、音声とシーンのモデル（空ならお手本）の踊りを、ずれを入れたまま一緒に流す。波形をクリックすると再生位置が動く
@@ -134,7 +136,7 @@ VR では、ステーションに座っていても頭・手・足がトラッ�
 この部品はアバターの SDK にしかなく、ワールドの SDK には無い（[VRChat への要望](https://feedback.vrchat.com/feature-requests/p/move-vrcanimatortrackingcontrol-to-sdk-base)）。SDK の DLL はこのリポジトリには入れられないので、各自で入れる。
 
 1. アバター用のプロジェクト（VCC で VRChat SDK - Avatars を入れたもの）の `Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/VRCSDK3A.dll` を、`unity/Assets/LocalOnly/VRChatAvatarSDK/` にコピーする（LocalOnly はリポジトリに入らない）
-2. `MMD World/ワールドを組み立てる` を実行する（DLL が無いと警告が出て、トラッキング制御なしで組み立てる。デスクトップでは違いは出ない）
+2. `MMD World/Build World` を実行する（DLL が無いと警告が出て、トラッキング制御なしで組み立てる。デスクトップでは違いは出ない）
 
 踊りの Controller が全身をアニメーションにしたまま降りると、トラッキングが戻らない。そのため降りるときは、もう一方のステーションへ、全身をトラッキングに戻すだけの Controller（`Generated/Station/Restore.controller`）で乗り換え、0.5 秒後に降りる。
 
@@ -155,7 +157,7 @@ VR では、ステーションに座っていても頭・手・足がトラッ�
 ふだんはマネージャーにドロップして足す。フォルダに置いて足したいときは、マネージャーの「ワールド」の「フォルダから曲を探す」を押す。ドロップしたときと同じ決め方（複数人のパート・表情・音声をまとめる）で曲の候補が一覧になり、選んだものだけを、ファイルはその場所のまま曲にする。「組み立てのときに自動で作る」を入れると、組み立てのたびに同じことをする（初期設定では切ってある。以前は `Assets` の下を全部探していて、購入物などの .vmd まで勝手に曲になった）。
 
 1. `.vmd` と音声ファイルを、同じフォルダに入れて「探すフォルダ」（初期値 `Assets/MmdWorld/Songs`）の下に置く（1フォルダ1曲）
-2. `MMD World/ワールドを組み立てる` を実行する
+2. `MMD World/Build World` を実行する
    - `.vmd` に対応する曲の設定（`DanceSong`）が無ければ、同じフォルダに作られる。音は、そのフォルダに音声が1つだけあれば自動で入る
    - マネージャーで消した曲のモーションは、また曲にはしない（`Settings.asset` の `ignoredMotions` に入る）
    - 題名・音のずれ（`audioOffset`）・並び順（`order`）は `DanceSong` で直し、もう一度組み立てる

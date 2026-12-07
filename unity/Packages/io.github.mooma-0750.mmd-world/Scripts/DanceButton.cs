@@ -17,6 +17,12 @@ namespace MmdWorld
             Press();
         }
 
+        /// <summary>Interact の表示を差し替える（DanceSystem が言語に合わせて呼ぶ）。</summary>
+        public void SetInteractText(string text)
+        {
+            InteractionText = text;
+        }
+
         /// <summary>押したときの処理（Interact のほか、タブレットの指先・キーからも呼ぶ）。</summary>
         public void Press()
         {

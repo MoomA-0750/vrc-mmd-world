@@ -68,6 +68,47 @@ def check_versions():
     return version
 
 
+def check_texts():
+    """画面の文言（Localization の ja.json・en.json）が、二つの言語とコードでそろっているかを確かめる。"""
+    def load(lang):
+        def pairs(items):
+            keys = [k for k, _ in items]
+            if len(keys) != len(set(keys)):
+                fail(f"{lang}.json のキーが重なっている: {sorted(k for k in set(keys) if keys.count(k) > 1)}")
+            return dict(items)
+        return json.loads((PACKAGE_DIR / "Localization" / f"{lang}.json").read_text(encoding="utf-8"), object_pairs_hook=pairs)
+    ja, en = load("ja"), load("en")
+    if set(ja) != set(en):
+        fail(f"ja.json と en.json のキーが違う: {sorted(set(ja) ^ set(en))}")
+    for key in ja:
+        if set(re.findall(r"\{(\d+)", ja[key])) != set(re.findall(r"\{(\d+)", en[key])):
+            fail(f"{key} の値を入れる場所（{{0}} など）が ja と en で違う")
+        if re.search(r"[ぁ-んァ-ヶ一-龠]", en[key]):
+            fail(f"en.json の {key} に日本語が残っている")
+    code = "\n".join(p.read_text(encoding="utf-8-sig") for p in sorted(PACKAGE_DIR.rglob("*")) if p.name.endswith((".cs", ".cs.txt")))
+    # キーはそのまま書く（組み立てて作るのは、複数形の .one/.other・説明の .tooltip・Inspector の field.*・ワールドの T_ の番号だけ）
+    prefixes = {k.split(".")[0] for k in ja} - {"field", "world"}
+    literals = set(re.findall(r'"((?:%s)\.[A-Za-z0-9_.]+)"' % "|".join(sorted(prefixes)), code))
+    world = {"world." + name for name in re.findall(r"public const int T_(\w+) =", code)}
+    used = set(world)
+    for key in literals:
+        if key.endswith((".log", ".json", ".txt", ".asset")):  # ファイル名
+            continue
+        found = [k for k in (key, key + ".one", key + ".other", key + ".tooltip") if k in ja]
+        if not found:
+            fail(f"コードのキーが辞書に無い: {key}")
+        used.update(found)
+    missing = world - set(ja)
+    if missing:
+        fail(f"ワールドの文言のキーが辞書に無い: {sorted(missing)}")
+    unused = sorted(k for k in set(ja) - used if not k.startswith("field."))
+    if unused:
+        fail(f"使われていないキー: {unused}")
+    ids = [int(i) for i in re.findall(r"public const int T_\w+ = (\d+);", code)]
+    if sorted(ids) != list(range(len(ids))):
+        fail("DanceSystem の T_ の番号が 0 からの連番になっていない")
+
+
 def tracked_files():
     """パッケージのフォルダの、git で管理しているファイル（パッケージのフォルダからの相対パス）。"""
     out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--", str(PACKAGE_DIR.relative_to(REPO))],
@@ -178,6 +219,7 @@ def main():
     a = ap.parse_args()
 
     version = check_versions()
+    check_texts()
     if a.cmd == "check":
         print(f"版はそろっている: {version}")
         return

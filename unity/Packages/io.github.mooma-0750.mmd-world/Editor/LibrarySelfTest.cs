@@ -432,6 +432,8 @@ namespace MmdWorld.EditorTools
                 EditorUtility.SetDirty(pipeline);
             }
             roots[0].transform.SetPositionAndRotation(new Vector3(3f, 0f, 2f), Quaternion.Euler(0f, 90f, 0f));
+            // 1.0 で組み立てたシーン（親の名前が前のもの）からの組み立て直しも、同じ扱いになること
+            roots[0].name = WorldBuilder.OldGeneratedRootName;
             EditorSceneManager.SaveScene(scene);
             try
             {
@@ -448,6 +450,9 @@ namespace MmdWorld.EditorTools
                 var system = UnityEngine.Object.FindObjectsOfType<DanceSystem>(true).First();
                 check(system.frameworkVersion == MmdWorldVersion.Version && MmdWorldSettings.LoadOrCreate().builtFrameworkVersion == MmdWorldVersion.Version
                       && !MmdWorldVersion.NeedsRebuild(MmdWorldSettings.LoadOrCreate()), "組み立てた土台の版がワールドと設定に入る");
+                check(system.textsJa[DanceSystem.T_play] == "▶ 再生" && system.textsEn[DanceSystem.T_play] == "▶ Play" && system.textsJa.Length == system.textsEn.Length
+                      && system.textsEn.All(t => !string.IsNullOrEmpty(t)) && system.fixedTexts.Length == system.fixedTextIds.Length && system.fixedTexts.All(t => t != null)
+                      && system.fixedButtons.Length == system.fixedButtonIds.Length && system.fixedButtons.All(b => b != null), "ワールドの画面の日本語と英語の文言が入る");
 
                 // 前の版（シーンを丸ごと作り直していたころ）のシーン: 親が無く、組み立てたものがシーンの直下に並ぶ
                 var root = newRoots[0];

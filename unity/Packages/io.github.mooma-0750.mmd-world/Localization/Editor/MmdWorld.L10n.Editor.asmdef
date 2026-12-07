@@ -1,0 +1,16 @@
+{
+    "name": "MmdWorld.L10n.Editor",
+    "rootNamespace": "MmdWorld.L10n",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

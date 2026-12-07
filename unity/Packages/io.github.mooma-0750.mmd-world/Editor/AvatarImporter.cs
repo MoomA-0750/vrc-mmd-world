@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using MmdWorld.L10n;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
@@ -35,7 +36,7 @@ namespace MmdWorld.EditorTools
         {
             public string file;
             public string name;
-            public override string ToString() => string.IsNullOrEmpty(name) ? file : $"{name}（{file}）";
+            public override string ToString() => string.IsNullOrEmpty(name) ? file : $"{name} ({file})";
         }
 
         [Serializable]
@@ -56,6 +57,8 @@ namespace MmdWorld.EditorTools
             public List<string> removedComponents = new List<string>();
             public bool baked;
             public string error;
+            public string errorKey;
+            public string[] errorArgs;
         }
 
         /// <summary>取り込みの途中経過（書き出しの Unity が動いている間）。</summary>
@@ -78,6 +81,8 @@ namespace MmdWorld.EditorTools
             public readonly List<string> packages = new List<string>();
             public readonly List<string> messages = new List<string>();
             public string error;
+            public string errorKey;
+            public string[] errorArgs;
         }
 
         static string ProjectRoot => Path.GetDirectoryName(Application.dataPath);
@@ -256,14 +261,14 @@ namespace MmdWorld.EditorTools
             if (version == Application.unityVersion) return EditorApplication.applicationPath;
             string hub = $"C:/Program Files/Unity/Hub/Editor/{version}/Editor/Unity.exe";
             if (File.Exists(hub)) return hub;
-            throw new Exception($"アバターのプロジェクトの Unity {version} が見つかりません（Unity Hub でインストールしてください）");
+            throw new Exception(L.T("avatar.unity_not_found", version));
         }
 
         /// <summary>書き出しの Unity を起動する（終わるのは Poll で待つ）。</summary>
         public static Job Start(string project, Candidate candidate, Role role)
         {
-            if (!IsAvatarProject(project)) throw new Exception("VRChat のアバター用のプロジェクトではありません: " + project);
-            if (IsOpen(project)) throw new Exception("アバターのプロジェクトが Unity で開かれています。閉じてからもう一度押してください");
+            if (!IsAvatarProject(project)) throw new Exception(L.T("avatar.not_avatar_project", project));
+            if (IsOpen(project)) throw new Exception(L.T("avatar.project_open"));
             string exe = UnityFor(project);
             // 書き出し用のスクリプトを一時的に置く
             string dir = Path.Combine(project, ExporterDir, "Editor");
@@ -297,9 +302,13 @@ namespace MmdWorld.EditorTools
             try
             {
                 if (!File.Exists(job.Manifest))
-                    throw new Exception($"書き出しに失敗しました（終了コード {job.process.ExitCode}）。ログ: {job.Log}");
+                    throw new Exception(L.T("avatar.export_failed_code", job.process.ExitCode, job.Log));
                 var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText(job.Manifest));
-                if (!string.IsNullOrEmpty(manifest.error)) throw new Exception("書き出しに失敗しました: " + manifest.error.Split('\n')[0] + $"（ログ: {job.Log}）");
+                if (!string.IsNullOrEmpty(manifest.error))
+                {
+                    string reason = !string.IsNullOrEmpty(manifest.errorKey) ? L.T(manifest.errorKey, manifest.errorArgs ?? new string[0]) : manifest.error.Split('\n')[0];
+                    throw new Exception(L.T("avatar.export_failed", reason, job.Log));
+                }
                 Import(job, manifest, result);
                 CleanUp(job.project, manifest);
             }
@@ -316,7 +325,7 @@ namespace MmdWorld.EditorTools
         {
             string safe = ImportName(job, manifest);
             string root = $"{ImportRoot}/{safe}";
-            if (!manifest.baked) result.messages.Add("NDMF がないプロジェクトのため、Modular Avatar などは適用せずにそのまま取り込みました");
+            if (!manifest.baked) result.messages.Add(L.T("avatar.not_baked"));
 
             // パッケージ（Packages/ の下）のものは、見た目に要るもの（シェーダー・マテリアル）を含むパッケージだけを、フォルダごと Assets/LocalOnly の下に写す。
             // vrc-get でワールドのプロジェクトに入れると、リポジトリの vpm-manifest が変わってしまうので使わない。
@@ -329,7 +338,7 @@ namespace MmdWorld.EditorTools
                 bool render = manifest.files.Any(f => f.StartsWith($"Packages/{pkg.name}/") && RenderExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()));
                 if (!render)
                 {
-                    result.messages.Add($"パッケージ {pkg.name} は見た目に関係しないため、入れませんでした（{string.Join("、", manifest.files.Where(f => f.StartsWith($"Packages/{pkg.name}/")).Select(Path.GetFileName).Take(3))}）");
+                    result.messages.Add(L.T("avatar.package_skipped", pkg.name, L.Join(manifest.files.Where(f => f.StartsWith($"Packages/{pkg.name}/")).Select(Path.GetFileName).Take(3))));
                     continue;
                 }
                 copyPackages.Add(pkg.name);
@@ -399,7 +408,7 @@ namespace MmdWorld.EditorTools
                 string replaced = Regex.Replace(text, @"guid: ([0-9a-f]{32})", m => remap.TryGetValue(m.Groups[1].Value, out var g) ? "guid: " + g : m.Value);
                 if (replaced != text) File.WriteAllText(path, replaced);
             }
-            if (remap.Count > 0) result.messages.Add($"前に取り込んだアバターの生成物と GUID が重なったため、{remap.Count} 個を付け替えました");
+            if (remap.Count > 0) result.messages.Add(L.T("avatar.guid_remapped", remap.Count));
             foreach (string pkg in copyPackages)
             {
                 // シェーダーの include などが相対パスなので、フォルダの形のまま写す。スクリプトは写さない
@@ -411,10 +420,10 @@ namespace MmdWorld.EditorTools
             AssetDatabase.Refresh();
             string prefabPath = $"{root}/{safe}.prefab";
             result.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-            if (result.prefab == null) throw new Exception("取り込んだ prefab を読み込めません: " + prefabPath);
+            if (result.prefab == null) throw new Exception(L.T("avatar.prefab_failed", prefabPath));
 
             var settings = MmdWorldSettings.LoadOrCreate();
-            Undo.RecordObject(settings, "アバターの取り込み");
+            Undo.RecordObject(settings, L.T("undo.avatar_import"));
             var list = job.role == Role.Preview ? settings.previewDancers : settings.slotAvatars;
             // 取り込み直すと prefab の GUID は保つが、中の根元の fileID は書き出すたびに変わるので、設定の参照が切れる（Missing）。
             // 同じ GUID を指す切れた参照は、新しい prefab に置き換える（並び順は保つ）
@@ -423,7 +432,7 @@ namespace MmdWorld.EditorTools
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             if (manifest.removedComponents.Count > 0)
-                result.messages.Add("外した部品: " + string.Join("、", manifest.removedComponents.Select(n => n.Split('.').Last()).Distinct()));
+                result.messages.Add(L.T("avatar.removed_components", L.Join(manifest.removedComponents.Select(n => n.Split('.').Last()).Distinct())));
         }
 
         /// <summary>取り込んだフォルダに置く、どのプロジェクトのどのファイルのどのアバターから取り込んだかの印（. で始まるので Unity は読まない）</summary>
@@ -527,7 +536,7 @@ namespace MmdWorld.EditorTools
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning($"[MmdWorld] アバターのプロジェクトの {rel} を消せなかった: {e.Message}");
+                    Debug.LogWarning("[MmdWorld] " + L.T("avatar.cleanup_failed", rel, e.Message));
                 }
             }
         }

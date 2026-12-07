@@ -1,9 +1,9 @@
 {
   "name": "io.github.mooma-0750.mmd-world",
   "displayName": "MMD World",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "unity": "2022.3",
-  "description": "VRChat のワールドで、参加した人のアバターが MMD のモーション（.vmd）で曲に合わせて踊れるようにする土台。曲・アバター・設定は作る人のプロジェクトの Assets/MmdWorld に置く。",
+  "description": "A framework that lets visitors' avatars dance MMD motions (.vmd) to music in your VRChat world. / VRChat のワールドで、参加した人のアバターが MMD のモーション（.vmd）で曲に合わせて踊れるようにする土台。曲・アバター・設定は作る人のプロジェクトの Assets/MmdWorld に置く。",
   "author": {
     "name": "MoomA",
     "url": "https://github.com/MoomA-0750/vrc-mmd-world"

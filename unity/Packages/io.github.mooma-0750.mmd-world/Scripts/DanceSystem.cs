@@ -188,8 +188,106 @@ namespace MmdWorld
         int _slotPage;
         /// <summary>左の一覧で選んだ、次に押した枠に置くワールドのアバター（-1 なら無し）</summary>
         int _armedAvatar = -1;
+        bool _japanese;
+        bool _languageRead;
         /// <summary>自動確認で入れる、スティックを倒したことにする入力</summary>
         Vector2 _autoMove;
+
+        // ---- 画面の文言（VRChat の言語が日本語なら日本語、それ以外は英語。人ごとに手元で出すだけで、同期しない） ----
+
+        // 名前の T_ より後ろが辞書（Localization の ja.json・en.json）のキー world.<名前>。組み立て（WorldBuilder）が textsJa・textsEn をこの番号の順に入れる
+        public const int T_play = 0;
+        public const int T_stop = 1;
+        public const int T_seek_back = 2;
+        public const int T_seek_forward = 3;
+        public const int T_preview = 4;
+        public const int T_loop = 5;
+        public const int T_in_place_on = 6;
+        public const int T_in_place_off = 7;
+        public const int T_close = 8;
+        public const int T_range_start_back = 9;
+        public const int T_range_start_forward = 10;
+        public const int T_range_end_back = 11;
+        public const int T_range_end_forward = 12;
+        public const int T_hint = 13;
+        public const int T_menu = 14;
+        public const int T_dance_here = 15;
+        public const int T_select = 16;
+        public const int T_switch_list = 17;
+        public const int T_open = 18;
+        public const int T_open_join = 19;
+        public const int T_world_avatar = 20;
+        public const int T_spot = 21;
+        public const int T_song = 22;
+        public const int T_stopped = 23;
+        public const int T_no_songs = 24;
+        public const int T_no_vr_component = 25;
+        public const int T_countdown = 26;
+        public const int T_range = 27;
+        public const int T_range_loop = 28;
+        public const int T_preview_status = 29;
+        public const int T_songs_header = 30;
+        public const int T_song_dancers = 31;
+        public const int T_no_avatars = 32;
+        public const int T_choose_spot = 33;
+        public const int T_models_header = 34;
+        public const int T_models_header_people = 35;
+        public const int T_people_header = 36;
+        public const int T_default_level = 37;
+        public const int T_master = 38;
+        public const int T_level_manager = 39;
+        public const int T_level_operator = 40;
+        public const int T_level_viewer = 41;
+        public const int T_denied_manage = 42;
+        public const int T_denied_operate = 43;
+
+        [HideInInspector] public string[] textsJa;
+        [HideInInspector] public string[] textsEn;
+        [Tooltip("言語で差し替える、決まった文言の Text と、その番号")]
+        public Text[] fixedTexts;
+        public int[] fixedTextIds;
+        [Tooltip("言語で差し替える、Interact の表示を持つボタンと、その番号")]
+        public DanceButton[] fixedButtons;
+        public int[] fixedButtonIds;
+        [Tooltip("確かめるときだけ使う、言語の指定（ja・en）。空なら VRChat の言語")]
+        public string testLanguage = "";
+
+        /// <summary>今の言語の文言（番号は T_...）。</summary>
+        public string T(int id)
+        {
+            if (!_languageRead) ReadLanguage(VRCPlayerApi.GetCurrentLanguage());
+            string[] texts = _japanese ? textsJa : textsEn;
+            return texts != null && id >= 0 && id < texts.Length ? texts[id] : "";
+        }
+
+        void ReadLanguage(string language)
+        {
+            if (!string.IsNullOrEmpty(testLanguage)) language = testLanguage;
+            _japanese = language != null && language.StartsWith("ja");
+            _languageRead = true;
+        }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ReadLanguage(language);
+            ApplyLanguage();
+        }
+
+        /// <summary>画面の文言を今の言語にする。</summary>
+        public void ApplyLanguage()
+        {
+            if (fixedTexts != null)
+                for (int i = 0; i < fixedTexts.Length; i++)
+                    if (fixedTexts[i] != null) fixedTexts[i].text = T(fixedTextIds[i]);
+            if (fixedButtons != null)
+                for (int i = 0; i < fixedButtons.Length; i++)
+                    if (fixedButtons[i] != null) fixedButtons[i].SetInteractText(T(fixedButtonIds[i]));
+            if (slots != null)
+                foreach (var slot in slots)
+                    if (slot != null) slot.Refresh();
+            RefreshInPlaceLabels();
+            ShowIdle();
+        }
 
         void Start()
         {
@@ -199,8 +297,7 @@ namespace MmdWorld
             _previewBase = new Vector3[previewDancers.Length];
             for (int i = 0; i < previewDancers.Length; i++)
                 if (previewDancers[i] != null) _previewBase[i] = previewDancers[i].transform.position;
-            ShowIdle();
-            ApplyInPlace();
+            ApplyLanguage();
             if (autoTestDelay > 0f)
             {
                 // 自動確認では、入った直後から位置を記録する（ほかの人の手元でアバターが浮いて見えるかを、着替えの前から見る）
@@ -801,7 +898,7 @@ namespace MmdWorld
             if (pressedArgument < 0 || permissions == null) return;
             if (!permissions.LocalCanManage())
             {
-                Denied("権限を変更できるのは管理者だけです");
+                Denied(T(T_denied_manage));
                 return;
             }
             UpdatePlayers();
@@ -814,7 +911,7 @@ namespace MmdWorld
         bool CanOperate()
         {
             if (permissions == null || permissions.LocalCanOperate()) return true;
-            Denied("操作の権限がありません（閲覧のみ）");
+            Denied(T(T_denied_operate));
             return false;
         }
 
@@ -858,7 +955,7 @@ namespace MmdWorld
                     }
                     var slot = slots[index];
                     string part = SongCount() > 0 ? PartNameFor(_songIndex, index) : "";
-                    text.text = "枠" + (index + 1) + "\n" + slot.Describe() + (part != "" ? "\n" + part : "");
+                    text.text = string.Format(T(T_spot), index + 1) + "\n" + slot.Describe() + (part != "" ? "\n" + part : "");
                     text.color = slot.IsLocalDancer() ? listCurrentColor
                         : slot.GetAvatarIndex() >= 0 ? listAvatarColor
                         : slot.HasDancer() ? listDisabledColor : listTextColor;
@@ -876,10 +973,10 @@ namespace MmdWorld
                         continue;
                     }
                     int parts = songPartCount != null && index < songPartCount.Length ? songPartCount[index] : 1;
-                    text.text = (index == _songIndex ? "▶ " : "") + songTitles[index] + (parts > 1 ? "（" + parts + "人）" : "");
+                    text.text = (index == _songIndex ? "▶ " : "") + songTitles[index] + (parts > 1 ? string.Format(T(T_song_dancers), parts) : "");
                     text.color = index == _songIndex ? listCurrentColor : (_playing ? listDisabledColor : listTextColor);
                 }
-                SetTexts(songListHeaders, "曲 " + (_songPage + 1) + "/" + Pages(SongCount(), songRowTexts));
+                SetTexts(songListHeaders, string.Format(T(T_songs_header), _songPage + 1, Pages(SongCount(), songRowTexts)));
             }
             if (modelRowTexts != null && _peopleMode)
             {
@@ -894,14 +991,14 @@ namespace MmdWorld
                     int index = _modelPage * PerPage(modelRowTexts) + i % PerPage(modelRowTexts);
                     if (index >= SlotAvatarCount())
                     {
-                        text.text = i % PerPage(modelRowTexts) == 0 && SlotAvatarCount() == 0 ? "（アバターが\nありません）" : "";
+                        text.text = i % PerPage(modelRowTexts) == 0 && SlotAvatarCount() == 0 ? T(T_no_avatars) : "";
                         text.color = listDisabledColor;
                         continue;
                     }
                     text.text = SlotAvatarName(index);
                     text.color = index == _armedAvatar ? listCurrentColor : (IsSlotAvatarUsed(index, null) ? listDisabledColor : listTextColor);
                 }
-                SetTexts(modelListHeaders, _armedAvatar >= 0 ? "置く枠を選択" : "モデル " + (_modelPage + 1) + "/" + Pages(SlotAvatarCount(), modelRowTexts) + (permissions != null ? "（押すと人）" : ""));
+                SetTexts(modelListHeaders, _armedAvatar >= 0 ? T(T_choose_spot) : string.Format(T(permissions != null ? T_models_header_people : T_models_header), _modelPage + 1, Pages(SlotAvatarCount(), modelRowTexts)));
             }
         }
 
@@ -920,7 +1017,7 @@ namespace MmdWorld
                 int index = _modelPage * per + i % per;
                 if (index == 0)
                 {
-                    text.text = "既定: " + permissions.LevelName(permissions.defaultLevel);
+                    text.text = string.Format(T(T_default_level), permissions.LevelName(permissions.defaultLevel));
                     text.color = canManage ? listTextColor : listDisabledColor;
                     continue;
                 }
@@ -930,10 +1027,10 @@ namespace MmdWorld
                     text.text = "";
                     continue;
                 }
-                text.text = player.displayName + "\n" + (player.isMaster ? "マスター（管理者）" : permissions.LevelName(permissions.LevelOf(player)));
+                text.text = player.displayName + "\n" + (player.isMaster ? T(T_master) : permissions.LevelName(permissions.LevelOf(player)));
                 text.color = player.isLocal ? listCurrentColor : player.isMaster ? listAvatarColor : (canManage ? listTextColor : listDisabledColor);
             }
-            SetTexts(modelListHeaders, "人と権限 " + (_modelPage + 1) + "/" + pages + "（押すとモデル）");
+            SetTexts(modelListHeaders, string.Format(T(T_people_header), _modelPage + 1, pages));
         }
 
         void SetTexts(Text[] texts, string value)
@@ -970,9 +1067,14 @@ namespace MmdWorld
         {
             foreach (var slot in slots)
                 if (slot != null && slot.IsLocalDancer()) slot.SetLocalInPlace(_preferInPlace);
+            RefreshInPlaceLabels();
+        }
+
+        void RefreshInPlaceLabels()
+        {
             if (inPlaceLabels == null) return;
             foreach (var label in inPlaceLabels)
-                if (label != null) label.text = _preferInPlace ? "その場: オン" : "その場: オフ";
+                if (label != null) label.text = T(_preferInPlace ? T_in_place_on : T_in_place_off);
         }
 
         /// <summary>自分が取っている枠を全部空ける（別の枠を取るときに DanceSlot から呼ぶ）。</summary>
@@ -1044,7 +1146,7 @@ namespace MmdWorld
 
             if (t < start - seekPreroll - 0.01f)
             {
-                SetStatus("開始まで " + Mathf.CeilToInt(start - t));
+                SetStatus(string.Format(T(T_countdown), Mathf.CeilToInt(start - t)));
                 return;
             }
 
@@ -1211,7 +1313,7 @@ namespace MmdWorld
         string RangeLabel(int song)
         {
             if (_rangeStart == 0 && _rangeEnd < 0 && !_loop) return "";
-            return "\n範囲 " + FormatTime(SegmentTime(song, _rangeStart)) + "〜" + FormatTime(RangeEndTime(song)) + (_loop ? "（ループ）" : "");
+            return "\n" + string.Format(T(_loop ? T_range_loop : T_range), FormatTime(SegmentTime(song, _rangeStart)), FormatTime(RangeEndTime(song)));
         }
 
         /// <summary>プレビュー: 自分の手元だけで、お手本を範囲の頭から踊らせ、音を小さく流す。範囲の終わりで頭に戻る。</summary>
@@ -1232,7 +1334,7 @@ namespace MmdWorld
             SyncAudio(song, t);
             SyncPreview(song, t, songLengths[song]);
             SetSeekBarTime(t);
-            SetStatus("プレビュー（自分だけ） " + FormatTime(t) + " / " + FormatTime(songLengths[song]) + RangeLabel(song));
+            SetStatus(string.Format(T(T_preview_status), FormatTime(t), FormatTime(songLengths[song])) + RangeLabel(song));
         }
 
         void SyncAudio(int song, float t)
@@ -1693,12 +1795,12 @@ namespace MmdWorld
 
         void ShowIdle()
         {
-            string title = SongCount() == 0 ? "曲がありません" : (_songIndex + 1) + "/" + SongCount() + "  " + songTitles[_songIndex];
+            string title = SongCount() == 0 ? T(T_no_songs) : (_songIndex + 1) + "/" + SongCount() + "  " + songTitles[_songIndex];
             // VR 用の部品（アバター SDK の VRCSDK3A.dll）が無いまま組み立てたワールドでは、VR で足踏みになり、降りてもトラッキングが戻らない。ワールドの中でも気付けるように出す
-            if (restoreControllers == null || restoreControllers.Length == 0) title += "\n（VR 用の部品なし: VR では足踏みになります）";
+            if (restoreControllers == null || restoreControllers.Length == 0) title += "\n" + T(T_no_vr_component);
             if (titleText != null) titleText.text = title;
             if (tabletTitleText != null) tabletTitleText.text = title;
-            if (!_playing && !_localPreview) SetStatus("停止中" + (SongCount() > 0 ? RangeLabel(_songIndex) : ""));
+            if (!_playing && !_localPreview) SetStatus(T(T_stopped) + (SongCount() > 0 ? RangeLabel(_songIndex) : ""));
             RefreshSeekBars();
             RefreshLists();
         }

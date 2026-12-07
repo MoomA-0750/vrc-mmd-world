@@ -3,6 +3,7 @@
     "rootNamespace": "MmdWorld.Vmd.Tests",
     "references": [
         "MmdWorld.Vmd.Editor",
+        "MmdWorld.L10n.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

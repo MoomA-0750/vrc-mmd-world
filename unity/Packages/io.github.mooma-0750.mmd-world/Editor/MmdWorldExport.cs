@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using MmdWorld.L10n;
 using UnityEditor;
 using UnityEngine;
 
@@ -109,19 +110,19 @@ namespace MmdWorld.EditorTools
                 .ToList();
             foreach (var e in library.songs)
             {
-                var motion = Load<AnimationClip>(e.motion, result, $"「{e.title}」のモーション");
+                var motion = Load<AnimationClip>(e.motion, result, L.T("export.ref_motion", e.title));
                 if (motion == null) continue;
                 var song = existing.FirstOrDefault(s => s.motion == motion);
                 bool isNew = song == null;
                 if (isNew) song = ScriptableObject.CreateInstance<DanceSong>();
-                else Undo.RecordObject(song, "曲の読み込み");
+                else Undo.RecordObject(song, L.T("undo.song_import"));
                 song.title = e.title;
                 song.order = e.order;
                 song.motion = motion;
-                song.parts = (e.parts ?? new List<AssetRef>()).Select(p => Load<AnimationClip>(p, result, $"「{e.title}」のパート")).Where(c => c != null).ToList();
+                song.parts = (e.parts ?? new List<AssetRef>()).Select(p => Load<AnimationClip>(p, result, L.T("export.ref_part", e.title))).Where(c => c != null).ToList();
                 song.partOffsets = new List<Vector3>(e.partOffsets ?? new List<Vector3>());
-                song.face = Load<AnimationClip>(e.face, result, $"「{e.title}」の表情");
-                song.audio = Load<AudioClip>(e.audio, result, $"「{e.title}」の音声");
+                song.face = Load<AnimationClip>(e.face, result, L.T("export.ref_face", e.title));
+                song.audio = Load<AudioClip>(e.audio, result, L.T("export.ref_audio", e.title));
                 song.audioOffset = e.audioOffset;
                 song.seekStep = e.seekStep > 0f ? e.seekStep : 10f;
                 song.seekPoints = new List<float>(e.seekPoints ?? new List<float>());
@@ -208,13 +209,13 @@ namespace MmdWorld.EditorTools
             }
         }
 
-        [MenuItem("MMD World/土台を書き出す（.unitypackage）", priority = 20)]
+        [MenuItem("MMD World/Export Framework (.unitypackage)", priority = 20)]
         static void ExportFrameworkMenu()
         {
-            string path = EditorUtility.SaveFilePanel("土台を書き出す", "", "MmdWorld-framework-" + MmdWorldVersion.Version + ".unitypackage", "unitypackage");
+            string path = EditorUtility.SaveFilePanel(L.T("export.framework_title"), "", "MmdWorld-framework-" + MmdWorldVersion.Version + ".unitypackage", "unitypackage");
             if (string.IsNullOrEmpty(path)) return;
             var assets = ExportFramework(path);
-            EditorUtility.DisplayDialog("土台を書き出しました", $"土台 {MmdWorldVersion.Version} の {assets.Count} ファイルを書き出しました（曲・アバター・シーン・設定は含みません）。\n{path}", "OK");
+            EditorUtility.DisplayDialog(L.T("export.framework_done_title"), L.T("export.framework_done", MmdWorldVersion.Version, assets.Count, path), L.T("common.ok"));
         }
     }
 }

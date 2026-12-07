@@ -1,3 +1,4 @@
+using MmdWorld.L10n;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -79,7 +80,7 @@ namespace MmdWorld.Vmd
             {
                 var (human, mmd, parentHuman) = Map[i];
                 int mi = skeleton[mmd];
-                if (mi < 0) throw new InvalidOperationException("骨格に " + mmd + " がありません");
+                if (mi < 0) throw new InvalidOperationException(L.T("vmd.missing_bone", mmd));
                 _mmdIndex[i] = mi;
 
                 Vector3 pos = skeleton.Bones[mi].RestPosition;
@@ -105,7 +106,7 @@ namespace MmdWorld.Vmd
             Avatar.name = name + "Avatar";
             Avatar.hideFlags = hideFlags;
             if (!Avatar.isValid || !Avatar.isHuman)
-                throw new InvalidOperationException("Humanoid の Avatar を作れませんでした");
+                throw new InvalidOperationException(L.T("vmd.avatar_failed"));
         }
 
         static string ArmSide(string human)

@@ -334,7 +334,7 @@ namespace MmdWorld.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
-        [MenuItem("MMD World/VRChat で試す（Build & Test）")]
+        [MenuItem("MMD World/Try in VRChat (Build && Test)")]
         public static void BuildAndTestMenu() => BuildAndTest(false);
 
         public static void BuildAndTest(bool autoTest) => BuildAndTest(autoTest, "", "", 0);

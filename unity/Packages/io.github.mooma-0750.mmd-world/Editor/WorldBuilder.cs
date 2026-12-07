@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using MmdWorld.L10n;
 using UdonSharp;
 using UdonSharp.Compiler;
 using UdonSharpEditor;
@@ -58,13 +59,15 @@ namespace MmdWorld.EditorTools
         const string StationDir = GeneratedDir + "/Station";
         public const string ScenePath = RootDir + "/Scenes/MmdWorld.unity";
         /// <summary>組み立てが作るものをまとめる親の名前。組み立てのたびに、この親ごと作り直す</summary>
-        public const string GeneratedRootName = "MmdWorld (組み立てで作り直す)";
+        public const string GeneratedRootName = "MmdWorld (rebuilt on build / 組み立てで作り直す)";
+        /// <summary>1.0 までの親の名前（組み立て直すと今の名前にする）。</summary>
+        public const string OldGeneratedRootName = "MmdWorld (組み立てで作り直す)";
         const float SlotSpacing = 1.6f;
         static int _slotCount;
 
         static Font _font;
 
-        [MenuItem("MMD World/ワールドを組み立てる")]
+        [MenuItem("MMD World/Build World")]
         public static void BuildMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -123,9 +126,9 @@ namespace MmdWorld.EditorTools
             foreach (var song in MmdWorldLibrary.Songs())
             {
                 if (!MmdWorldLibrary.IsDance(song))
-                    Debug.LogWarning($"[MmdWorld] 「{song.DisplayTitle}」は踊りのモーションではない（表情だけ・カメラなど）ため、読み飛ばしました。マネージャーで削除するか、踊りの曲の「表情」に入れてください");
+                    Debug.LogWarning("[MmdWorld] " + L.T("build.skip_not_dance", song.DisplayTitle));
                 else if (MmdWorldLibrary.Segments(song).Count == 0)
-                    Debug.LogWarning($"[MmdWorld] 「{song.DisplayTitle}」はモーションが短すぎる（区切りがない）ため、読み飛ばしました");
+                    Debug.LogWarning("[MmdWorld] " + L.T("build.skip_too_short", song.DisplayTitle));
                 else songs.Add(song);
             }
             Debug.Log($"[MmdWorld] 曲 {songs.Count} 件: {string.Join(", ", songs.Select(s => s.DisplayTitle))}");
@@ -141,7 +144,7 @@ namespace MmdWorld.EditorTools
             if (_trackingControlType == null && !_warnedTrackingControl)
             {
                 // 使い回すと Controller を作らないので、部品が無い知らせはここで出す
-                Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl がないため、VR では踊りが頭・手・足のトラッキングに上書きされます。アバター SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れてください（README）");
+                Debug.LogWarning("[MmdWorld] " + L.T("build.no_tracking_control"));
                 _warnedTrackingControl = true;
             }
             // 曲 × パート（複数人のモーションなら、枠1・枠2 … が踊るそれぞれの .vmd）を「トラック」として並べる。1人の曲は1トラック
@@ -304,6 +307,14 @@ namespace MmdWorld.EditorTools
             UdonSharpEditorUtility.CopyProxyToUdon(permissions);
             system.permissions = permissions;
             system.frameworkVersion = MmdWorldVersion.Version;
+            system.textsJa = WorldTexts("ja");
+            system.textsEn = WorldTexts("en");
+            var fixedTexts = uis.SelectMany(u => u.fixedTexts).Concat(new[] { (tablet.touchToggle.GetComponentInChildren<Text>(true), DanceSystem.T_menu) }).ToList();
+            system.fixedTexts = fixedTexts.Select(p => p.Item1).ToArray();
+            system.fixedTextIds = fixedTexts.Select(p => p.Item2).ToArray();
+            var fixedButtons = uis.SelectMany(u => u.fixedButtons).Concat(new[] { (tablet.touchToggle.GetComponentInChildren<DanceButton>(true), DanceSystem.T_menu) }).ToList();
+            system.fixedButtons = fixedButtons.Select(p => p.Item1).ToArray();
+            system.fixedButtonIds = fixedButtons.Select(p => p.Item2).ToArray();
             UdonSharpEditorUtility.CopyProxyToUdon(system);
 
             var generatedRoot = new GameObject(GeneratedRootName);
@@ -495,7 +506,7 @@ namespace MmdWorld.EditorTools
                     .ToArray();
                 if (unused.Length == 0) return;
                 var failed = new List<string>();
-                if (!AssetDatabase.DeleteAssets(unused, failed)) Debug.LogWarning("[MmdWorld] 要らなくなった生成物を消せなかった: " + string.Join(", ", failed));
+                if (!AssetDatabase.DeleteAssets(unused, failed)) Debug.LogWarning("[MmdWorld] " + L.T("build.prune_failed", string.Join(", ", failed)));
             }
 
             /// <summary>印を書く。組み立てが最後まで通って、作ったものを保存したあとに呼ぶ。</summary>
@@ -526,7 +537,7 @@ namespace MmdWorld.EditorTools
             if (type == null)
             {
                 if (!_warnedTrackingControl)
-                    Debug.LogWarning("[MmdWorld] VRCAnimatorTrackingControl がないため、VR では踊りが頭・手・足のトラッキングに上書きされます。アバター SDK の VRCSDK3A.dll を Assets/LocalOnly/ に入れてください（README）");
+                    Debug.LogWarning("[MmdWorld] " + L.T("build.no_tracking_control"));
                 _warnedTrackingControl = true;
                 return;
             }
@@ -564,15 +575,12 @@ namespace MmdWorld.EditorTools
         /// <summary>VR で踊りを体に乗せる部品が無いまま組み立ててよいか、エディタで聞く。「DLL を選ぶ」を選んだら入れて続ける。</summary>
         static bool ConfirmWithoutTrackingControl()
         {
-            int choice = EditorUtility.DisplayDialogComplex("VR 用の部品がありません",
-                "アバター SDK の VRCSDK3A.dll がこのプロジェクトにありません。\n" +
-                "このまま組み立てると、VR では踊りが体に乗らず（その場で足踏みのようになります）、降りてもトラッキングが戻りません。\n\n" +
-                "アバター用のプロジェクトの Packages/com.vrchat.avatars/Runtime/VRCSDK/Plugins/VRCSDK3A.dll を選ぶと、Assets/LocalOnly/ にコピーして使います（リポジトリには入りません）。\n\nこのまま組み立てますか？",
-                "DLL を追加…", "キャンセル", "このまま組み立てる");
+            int choice = EditorUtility.DisplayDialogComplex(L.T("build.dll_missing_title"), L.T("build.dll_missing_message"),
+                L.T("build.add_dll"), L.T("common.cancel"), L.T("build.anyway"));
             if (choice == 2) return true;
             if (choice == 1) return false;
             if (!MmdWorldLibrary.InstallAvatarSdkDll()) return false;
-            EditorUtility.DisplayDialog("VR 用の部品", "VRCSDK3A.dll を追加しました。スクリプトの読み込みが終わったら、もう一度組み立ててください。", "OK");
+            EditorUtility.DisplayDialog(L.T("build.dll_title"), L.T("build.dll_added"), L.T("common.ok"));
             return false;
         }
 
@@ -626,7 +634,7 @@ namespace MmdWorld.EditorTools
         {
             var usable = models.Where(m => m != null && IsHumanoid(m)).ToList();
             foreach (var m in models.Where(m => m != null && !IsHumanoid(m)))
-                Debug.LogWarning($"[MmdWorld] お手本の {m.name} は Humanoid ではないため、置きませんでした");
+                Debug.LogWarning("[MmdWorld] " + L.T("build.demo_not_humanoid", m.name));
             if (usable.Count == 0) usable.Add(mannequin);
 
             var animators = new List<Animator>();
@@ -656,7 +664,7 @@ namespace MmdWorld.EditorTools
             var result = new List<Animator>();
             var usable = models.Where(m => m != null && IsHumanoid(m)).Distinct().ToList();
             foreach (var m in models.Where(m => m != null && !IsHumanoid(m)))
-                Debug.LogWarning($"[MmdWorld] 枠で踊らせるアバターの {m.name} は Humanoid ではないため、置きませんでした");
+                Debug.LogWarning("[MmdWorld] " + L.T("build.slot_not_humanoid", m.name));
             if (usable.Count == 0) return result;
 
             var root = new GameObject("SlotAvatars");
@@ -667,7 +675,7 @@ namespace MmdWorld.EditorTools
                 // prefab のインスタンスのままだと部品を外せないことがあるので、結び付きを解く（シーンは毎回作り直すので困らない）
                 PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
                 int removed = StripAvatarOnlyComponents(go);
-                if (removed > 0) Debug.Log($"[MmdWorld] {model.name} からワールドで使えない部品を {removed} 個外しました");
+                if (removed > 0) Debug.Log("[MmdWorld] " + L.T("build.removed_components", model.name, removed));
                 var animator = go.GetComponent<Animator>();
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
@@ -737,7 +745,7 @@ namespace MmdWorld.EditorTools
                 string id = raw?.Trim();
                 if (!MmdWorldLibrary.IsValidAvatarId(id))
                 {
-                    if (!string.IsNullOrEmpty(id)) Debug.LogWarning("[MmdWorld] アバター ID の形式が正しくないため、着替えの台を置きませんでした: " + id);
+                    if (!string.IsNullOrEmpty(id)) Debug.LogWarning("[MmdWorld] " + L.T("build.bad_avatar_id", id));
                     continue;
                 }
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -766,7 +774,7 @@ namespace MmdWorld.EditorTools
                 ? EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single)
                 : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var roots = scene.GetRootGameObjects();
-            var old = roots.Where(r => r.name == GeneratedRootName).ToList();
+            var old = roots.Where(r => r.name == GeneratedRootName || r.name == OldGeneratedRootName).ToList();
             if (old.Count > 0)
             {
                 rootPosition = old[0].transform.position;
@@ -775,7 +783,7 @@ namespace MmdWorld.EditorTools
             }
             else if (roots.Any(r => r.GetComponentInChildren<DanceSystem>(true) != null))
             {
-                Debug.Log("[MmdWorld] 前のバージョンで組み立てたシーンのため、VRCWorld と明かりのほかは作り直します");
+                Debug.Log("[MmdWorld] " + L.T("build.old_scene"));
                 foreach (var r in roots)
                     if (r.GetComponentInChildren<VRC.SDKBase.VRC_SceneDescriptor>(true) == null && r.GetComponent<Light>() == null)
                         Object.DestroyImmediate(r);
@@ -836,7 +844,7 @@ namespace MmdWorld.EditorTools
             pad.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("VRChat/Mobile/Standard Lite") ?? Shader.Find("Standard"));
 
             var slot = UdonSharpUndo.AddComponent<DanceSlot>(pad);
-            UdonSharpEditorUtility.GetBackingUdonBehaviour(slot).interactText = "ここで踊る / やめる";
+            UdonSharpEditorUtility.GetBackingUdonBehaviour(slot).interactText = English(DanceSystem.T_dance_here);
 
             // 踊るステーションは枠に2つ（A と B）。Controller は曲と区切りに合わせて DanceSystem が差し替え、シークでは交互に乗り換える。
             // 2つとも同じ親の下に置く（親は曲の間は動かさない。複数人のモーションではステージの中央へ置く）
@@ -873,7 +881,7 @@ namespace MmdWorld.EditorTools
 
             // ワールドのアバターは、タブレットの「選ぶ」から枠に置く（以前の、押すたびに切り替える紫のボタンは、使い方が分かりにくかったので外した）
 
-            var label = CreateText(root.transform, "Label", "空き", 60, new Vector2(500, 200));
+            var label = CreateText(root.transform, "Label", English(DanceSystem.T_open), 60, new Vector2(500, 200));
             label.transform.parent.position = root.transform.position + new Vector3(0f, 2.2f, 0f);
             label.transform.parent.rotation = Quaternion.identity;
 
@@ -901,7 +909,25 @@ namespace MmdWorld.EditorTools
             public List<Text> modelRows, songRows;
             public readonly List<Text> inPlaceLabels = new List<Text>();
             public readonly List<Collider> colliders = new List<Collider>();
+            // 言語で差し替える Text・ボタンと、DanceSystem.T_... の番号
+            public readonly List<(Text, int)> fixedTexts = new List<(Text, int)>();
+            public readonly List<(DanceButton, int)> fixedButtons = new List<(DanceButton, int)>();
         }
+
+        /// <summary>ワールドの画面の文言を、DanceSystem.T_... の番号の順に並べる。</summary>
+        static string[] WorldTexts(string language)
+        {
+            var texts = L.Load(language);
+            var ids = typeof(DanceSystem).GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(f => f.IsLiteral && f.Name.StartsWith("T_"))
+                .ToDictionary(f => (int)f.GetRawConstantValue(), f => "world." + f.Name.Substring(2));
+            return Enumerable.Range(0, ids.Count).Select(i => texts[ids[i]]).ToArray();
+        }
+
+        static string[] _englishTexts;
+
+        // シーンには英語を入れておき（組み立てた人の言語で中身が変わらないように）、実行時に DanceSystem が手元の言語にする
+        static string English(int id) => (_englishTexts ??= WorldTexts("en"))[id];
 
         /// <summary>
         /// 操作の画面を uGUI で組み立てる（1 ピクセル = scale メートルのワールド空間の Canvas を rootGo の子に作る）。
@@ -929,12 +955,14 @@ namespace MmdWorld.EditorTools
             UiImage(canvas, "ModelBoard", new Vector2(-listX, 0f), new Vector2(listW, height), boardColor, sprite);
             UiImage(canvas, "Board", Vector2.zero, new Vector2(centerW, height), boardColor, sprite);
             UiImage(canvas, "SongBoard", new Vector2(listX, 0f), new Vector2(listW, height), boardColor, sprite);
-            ui.title = UiText(canvas, "Title", "曲", 16, new Vector2(0f, 150f), new Vector2(360f, 24f));
-            ui.status = UiText(canvas, "Status", "停止中", 12, new Vector2(0f, 121f), new Vector2(360f, 32f));
+            ui.title = UiText(canvas, "Title", English(DanceSystem.T_song), 16, new Vector2(0f, 150f), new Vector2(360f, 24f));
+            ui.status = UiText(canvas, "Status", English(DanceSystem.T_stopped), 12, new Vector2(0f, 121f), new Vector2(360f, 32f));
 
             // 1つのボタンを作って、押す判定・キーの一覧に足す。label を返す
-            Text AddButton(string text, string evt, KeyCode key, float x, float y, float w, float h, bool onTablet, int argument, int fontSize)
+            Text AddButton(string text, string evt, KeyCode key, float x, float y, float w, float h, bool onTablet, int argument, int fontSize, int textId = -1, int interactId = -1)
             {
+                if (textId >= 0) text = English(textId);
+                if (interactId < 0) interactId = textId;
                 var image = UiImage(canvas, "Button_" + evt + (argument >= 0 ? "_" + argument : ""), new Vector2(x, y), new Vector2(w, h), new Color(0.25f, 0.45f, 0.8f), sprite);
                 var db = UdonSharpUndo.AddComponent<DanceButton>(image.gameObject);
                 db.target = onTablet ? (UdonSharpBehaviour)tablet : system;
@@ -947,7 +975,8 @@ namespace MmdWorld.EditorTools
                 collider.isTrigger = true;
                 collider.enabled = onWorld;
                 ui.colliders.Add(collider);
-                UdonSharpEditorUtility.GetBackingUdonBehaviour(db).interactText = string.IsNullOrEmpty(text) ? evt : text;
+                UdonSharpEditorUtility.GetBackingUdonBehaviour(db).interactText = interactId >= 0 ? English(interactId) : string.IsNullOrEmpty(text) ? evt : text;
+                if (interactId >= 0) ui.fixedButtons.Add((db, interactId));
                 UdonSharpEditorUtility.CopyProxyToUdon(db);
                 ui.buttons.Add(db);
                 ui.images.Add(image);
@@ -956,6 +985,7 @@ namespace MmdWorld.EditorTools
                 ui.keys.Add(KeyInputName(key));
                 var label = UiText(image.transform, "Label", text, fontSize, Vector2.zero, new Vector2(w - 6f, h));
                 label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                if (textId >= 0) ui.fixedTexts.Add((label, textId));
                 if (key != KeyCode.None && !onWorld)
                 {
                     var keyLabel = UiText(image.transform, "Key", "[" + KeyName(key) + "]", 8, new Vector2(3f, -2f), new Vector2(w, h));
@@ -970,40 +1000,41 @@ namespace MmdWorld.EditorTools
             var slotKeys = new[] { KeyCode.F1, KeyCode.F2, KeyCode.F3, KeyCode.F4 };
             AddButton("◀", "SlotPagePrev", KeyCode.F5, -172f, 55f, 28f, 44f, false, -1, 12);
             for (int i = 0; i < SlotRowsPerPage; i++)
-                ui.slotTexts.Add(AddButton("", "SlotButton", slotKeys[i], -114f + 76f * i, 55f, 70f, 44f, false, i, 9));
+                ui.slotTexts.Add(AddButton("", "SlotButton", slotKeys[i], -114f + 76f * i, 55f, 70f, 44f, false, i, 9, interactId: DanceSystem.T_dance_here));
             AddButton("▶", "SlotPageNext", KeyCode.F6, 172f, 55f, 28f, 44f, false, -1, 12);
 
             // 中央: 再生などのボタン（「閉じる」は手元のタブレットだけ）
-            var defs = new (string text, string evt, KeyCode key, int col, int row, bool onTablet)[]
+            var defs = new (int text, string evt, KeyCode key, int col, int row, bool onTablet)[]
             {
-                ("▶ 再生", "Play", KeyCode.Alpha1, 0, 0, false), ("■ 停止", "Stop", KeyCode.Alpha2, 1, 0, false),
-                ("≪ 区切り", "SeekBack", KeyCode.Alpha3, 2, 0, false), ("区切り ≫", "SeekForward", KeyCode.Alpha4, 3, 0, false),
-                ("プレビュー", "TogglePreview", KeyCode.Alpha5, 0, 1, false), ("ループ", "ToggleLoop", KeyCode.Alpha6, 1, 1, false),
-                ("その場: オフ", "ToggleInPlace", KeyCode.K, 2, 1, false), ("閉じる", "Hide", KeyCode.None, 3, 1, true),
-                ("開始 ◀", "RangeStartBack", KeyCode.Alpha7, 0, 2, false), ("開始 ▶", "RangeStartForward", KeyCode.Alpha8, 1, 2, false),
-                ("終了 ◀", "RangeEndBack", KeyCode.Alpha9, 2, 2, false), ("終了 ▶", "RangeEndForward", KeyCode.Alpha0, 3, 2, false),
+                (DanceSystem.T_play, "Play", KeyCode.Alpha1, 0, 0, false), (DanceSystem.T_stop, "Stop", KeyCode.Alpha2, 1, 0, false),
+                (DanceSystem.T_seek_back, "SeekBack", KeyCode.Alpha3, 2, 0, false), (DanceSystem.T_seek_forward, "SeekForward", KeyCode.Alpha4, 3, 0, false),
+                (DanceSystem.T_preview, "TogglePreview", KeyCode.Alpha5, 0, 1, false), (DanceSystem.T_loop, "ToggleLoop", KeyCode.Alpha6, 1, 1, false),
+                (DanceSystem.T_in_place_off, "ToggleInPlace", KeyCode.K, 2, 1, false), (DanceSystem.T_close, "Hide", KeyCode.None, 3, 1, true),
+                (DanceSystem.T_range_start_back, "RangeStartBack", KeyCode.Alpha7, 0, 2, false), (DanceSystem.T_range_start_forward, "RangeStartForward", KeyCode.Alpha8, 1, 2, false),
+                (DanceSystem.T_range_end_back, "RangeEndBack", KeyCode.Alpha9, 2, 2, false), (DanceSystem.T_range_end_forward, "RangeEndForward", KeyCode.Alpha0, 3, 2, false),
             };
             const float cellW = 86f, cellH = 52f, top = 5f;
             foreach (var d in defs)
             {
                 if (d.onTablet && onWorld) continue;
-                var label = AddButton(d.text, d.evt, d.key, -cellW * 1.5f + cellW * d.col, top - cellH * d.row, cellW - 8f, cellH - 10f, d.onTablet, -1, 12);
+                var label = AddButton("", d.evt, d.key, -cellW * 1.5f + cellW * d.col, top - cellH * d.row, cellW - 8f, cellH - 10f, d.onTablet, -1, 12, d.text);
                 if (d.evt == "ToggleInPlace") ui.inPlaceLabels.Add(label);
             }
-            var hint = UiText(canvas, "Hint", "枠の「空き」を押すと、そこで踊ります（自分の枠をもう一度押すとやめます）。左でアバターを選んでから枠を押すと、その枠に置きます", 9, new Vector2(0f, -148f), new Vector2(360f, 34f));
+            var hint = UiText(canvas, "Hint", English(DanceSystem.T_hint), 9, new Vector2(0f, -148f), new Vector2(360f, 34f));
             hint.horizontalOverflow = HorizontalWrapMode.Wrap;
             hint.color = new Color(0.8f, 0.8f, 0.85f);
+            ui.fixedTexts.Add((hint, DanceSystem.T_hint));
 
             // 左右の一覧（7 行とページ送り）
             // 見出しを押して切り替える一覧（左のモデル ⇄ 人と権限）は、見出しをボタンにする
             List<Text> BuildList(float x, string evt, string prev, string next, KeyCode[] rowKeys, KeyCode prevKey, KeyCode nextKey, out Text header, string headerEvt = null, KeyCode headerKey = KeyCode.None)
             {
                 header = headerEvt != null
-                    ? AddButton("", headerEvt, headerKey, x, 150f, listW - 14f, 24f, false, -1, 10)
+                    ? AddButton("", headerEvt, headerKey, x, 150f, listW - 14f, 24f, false, -1, 10, interactId: DanceSystem.T_switch_list)
                     : UiText(canvas, evt + "Header", "", 12, new Vector2(x, 150f), new Vector2(listW - 10f, 24f));
                 var rows = new List<Text>();
                 for (int i = 0; i < rowKeys.Length; i++)
-                    rows.Add(AddButton("", evt, rowKeys[i], x, 115f - 38f * i, listW - 14f, 32f, false, i, 10));
+                    rows.Add(AddButton("", evt, rowKeys[i], x, 115f - 38f * i, listW - 14f, 32f, false, i, 10, interactId: DanceSystem.T_select));
                 AddButton("▲", prev, prevKey, x - 44f, -150f, 80f, 28f, false, -1, 12);
                 AddButton("▼", next, nextKey, x + 44f, -150f, 80f, 28f, false, -1, 12);
                 return rows;
@@ -1086,14 +1117,14 @@ namespace MmdWorld.EditorTools
             canvas.localScale = Vector3.one * 0.001f;
             var sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
             var image = UiImage(canvas, "Button_Toggle", Vector2.zero, new Vector2(70f, 34f), new Color(0.25f, 0.45f, 0.8f, 0.9f), sprite);
-            UiText(image.transform, "Label", "メニュー", 14, Vector2.zero, new Vector2(66f, 34f));
+            UiText(image.transform, "Label", English(DanceSystem.T_menu), 14, Vector2.zero, new Vector2(66f, 34f));
             var collider = image.gameObject.AddComponent<BoxCollider>();
             collider.size = new Vector3(70f, 34f, 10f);
             collider.isTrigger = true;
             var db = UdonSharpUndo.AddComponent<DanceButton>(image.gameObject);
             db.target = tablet;
             db.eventName = nameof(DanceTablet.Toggle);
-            UdonSharpEditorUtility.GetBackingUdonBehaviour(db).interactText = "メニュー";
+            UdonSharpEditorUtility.GetBackingUdonBehaviour(db).interactText = English(DanceSystem.T_menu);
             UdonSharpEditorUtility.CopyProxyToUdon(db);
             // タップ（Interact）で押せるように、ふつうのレイヤーのまま（当たり判定はトリガーなので、体はぶつからない）
             go.SetActive(false);
@@ -1264,7 +1295,7 @@ namespace MmdWorld.EditorTools
             typeof(UdonSharpProgramAsset).GetMethod("ClearProgramAssetCache", BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, null);
             UdonSharpCompilerV1.CompileSync();
             if (UdonSharpEditorUtility.GetUdonSharpProgramAsset(typeof(T)) == null)
-                throw new InvalidOperationException(typeof(T).Name + " の UdonSharpProgramAsset を作れませんでした");
+                throw new InvalidOperationException(L.T("build.udon_program_failed", typeof(T).Name));
         }
 
         /// <summary>VRChat 用のレイヤーと衝突設定。SDK のコントロールパネルのボタンと同じ処理を呼ぶ。</summary>
@@ -1275,7 +1306,7 @@ namespace MmdWorld.EditorTools
                 .FirstOrDefault(t => t != null);
             if (type == null)
             {
-                Debug.LogWarning("[MmdWorld] UpdateLayers が見つからないので、レイヤーの設定は VRChat SDK のパネルから行ってください");
+                Debug.LogWarning("[MmdWorld] " + L.T("build.no_update_layers"));
                 return;
             }
             bool layers = (bool)type.GetMethod("AreLayersSetup").Invoke(null, null);

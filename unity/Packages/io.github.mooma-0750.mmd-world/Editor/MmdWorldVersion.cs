@@ -19,7 +19,7 @@ namespace MmdWorld.EditorTools
         /// 土台の版（major.minor.patch）。作る人のワールドに影響する変更（設定・シーンの作り・土台のフォルダの中身・曲の扱い）をしたら上げ、CHANGELOG.md に「更新のしかた」を書く。
         /// 組み立て直すだけで済む変更は patch か minor、作る人の手作業が要る変更は major を上げる
         /// </summary>
-        public const string Version = "1.0.1";
+        public const string Version = "1.1.0";
 
         /// <summary>土台のパッケージの名前（VPM・UPM の名前。package.json の name）。</summary>
         public const string PackageName = "io.github.mooma-0750.mmd-world";

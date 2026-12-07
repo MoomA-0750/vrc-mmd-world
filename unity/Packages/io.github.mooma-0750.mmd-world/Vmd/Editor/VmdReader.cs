@@ -1,3 +1,4 @@
+using MmdWorld.L10n;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,10 +37,10 @@ namespace MmdWorld.Vmd
                 int modelNameLength;
                 if (header.StartsWith("Vocaloid Motion Data 0002")) modelNameLength = 20;
                 else if (header.StartsWith("Vocaloid Motion Data file")) modelNameLength = 10;
-                else throw new InvalidDataException("VMD ではありません（ヘッダが違います）: " + header);
+                else throw new InvalidDataException(L.T("vmd.not_vmd", header));
                 motion.ModelName = ReadName(r, modelNameLength);
 
-                int boneCount = ReadCount(r, BoneKeySize, "ボーン");
+                int boneCount = ReadCount(r, BoneKeySize, "vmd.block_bone");
                 for (int i = 0; i < boneCount; i++)
                 {
                     string name = ReadName(r, 15);
@@ -59,7 +60,7 @@ namespace MmdWorld.Vmd
                 }
 
                 if (Remaining(r) < 4) return Done(motion);
-                int morphCount = ReadCount(r, MorphKeySize, "モーフ");
+                int morphCount = ReadCount(r, MorphKeySize, "vmd.block_morph");
                 for (int i = 0; i < morphCount; i++)
                 {
                     string name = ReadName(r, 15);
@@ -67,15 +68,15 @@ namespace MmdWorld.Vmd
                 }
 
                 if (Remaining(r) < 4) return Done(motion);
-                motion.CameraKeyCount = ReadCount(r, CameraKeySize, "カメラ");
+                motion.CameraKeyCount = ReadCount(r, CameraKeySize, "vmd.block_camera");
                 r.BaseStream.Seek((long)motion.CameraKeyCount * CameraKeySize, SeekOrigin.Current);
 
                 if (Remaining(r) < 4) return Done(motion);
-                int lightCount = ReadCount(r, LightKeySize, "照明");
+                int lightCount = ReadCount(r, LightKeySize, "vmd.block_light");
                 r.BaseStream.Seek((long)lightCount * LightKeySize, SeekOrigin.Current);
 
                 if (Remaining(r) < 4) return Done(motion);
-                int shadowCount = ReadCount(r, ShadowKeySize, "セルフ影");
+                int shadowCount = ReadCount(r, ShadowKeySize, "vmd.block_shadow");
                 r.BaseStream.Seek((long)shadowCount * ShadowKeySize, SeekOrigin.Current);
 
                 if (Remaining(r) < 4) return Done(motion);
@@ -109,7 +110,7 @@ namespace MmdWorld.Vmd
         {
             uint count = r.ReadUInt32();
             if ((long)count * itemSize > Remaining(r))
-                throw new InvalidDataException($"VMD の{what}の数（{count}）がファイルの残りに収まりません。壊れているかもしれません");
+                throw new InvalidDataException(L.T("vmd.bad_count", L.T(what), count));
             return (int)count;
         }
 

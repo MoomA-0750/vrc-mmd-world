@@ -177,7 +177,7 @@ namespace MmdWorld
         {
             if (IsTaken()) return VRCPlayerApi.GetPlayerById(_dancerId).displayName;
             if (_avatarIndex >= 0 && system != null) return system.SlotAvatarName(_avatarIndex);
-            return "空き";
+            return system != null ? system.T(DanceSystem.T_open) : "";
         }
 
         public bool HasDancer()
@@ -261,19 +261,26 @@ namespace MmdWorld
             return Utilities.IsValid(player);
         }
 
-        void Refresh()
+        /// <summary>枠の表示を今の状態と言語にする。</summary>
+        public void Refresh()
+        {
+            if (system != null) InteractionText = system.T(DanceSystem.T_dance_here);
+            RefreshView();
+            // 手元のパネルの枠の列も合わせる
+            if (system != null) system.RefreshLists();
+        }
+
+        void RefreshView()
         {
             bool taken = IsTaken();
             if (label != null)
             {
                 if (taken) label.text = VRCPlayerApi.GetPlayerById(_dancerId).displayName;
-                else if (_avatarIndex >= 0 && system != null) label.text = system.SlotAvatarName(_avatarIndex) + "\n（ワールドのアバター）";
-                else label.text = "空き\n（押して参加）";
+                else if (_avatarIndex >= 0 && system != null) label.text = string.Format(system.T(DanceSystem.T_world_avatar), system.SlotAvatarName(_avatarIndex));
+                else label.text = system != null ? system.T(DanceSystem.T_open_join) : "";
             }
             if (pad != null)
                 pad.material.color = IsLocalDancer() ? mineColor : (taken ? takenColor : (_avatarIndex >= 0 ? avatarColor : freeColor));
-            // 手元のパネルの枠の列も合わせる
-            if (system != null) system.RefreshLists();
         }
     }
 }

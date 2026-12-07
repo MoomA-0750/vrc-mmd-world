@@ -47,10 +47,10 @@ namespace MmdWorld.EditorTools
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("MMD World/確認: 枠に入って再生")]
+        [MenuItem("MMD World/Check: Join a Spot and Play")]
         static void MenuDance() => Begin(true);
 
-        [MenuItem("MMD World/確認: お手本だけ再生")]
+        [MenuItem("MMD World/Check: Play Demo Dancer Only")]
         static void MenuPreview() => Begin(false);
 
         /// <summary>

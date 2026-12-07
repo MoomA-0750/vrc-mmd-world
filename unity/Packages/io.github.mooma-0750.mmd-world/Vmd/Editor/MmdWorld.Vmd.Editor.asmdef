@@ -1,7 +1,9 @@
 {
     "name": "MmdWorld.Vmd.Editor",
     "rootNamespace": "MmdWorld.Vmd",
-    "references": [],
+    "references": [
+        "MmdWorld.L10n.Editor"
+    ],
     "includePlatforms": [
         "Editor"
     ],

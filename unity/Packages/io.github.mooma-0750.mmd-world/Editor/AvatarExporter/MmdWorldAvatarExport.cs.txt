@@ -37,6 +37,20 @@ public static class MmdWorldAvatarExport
         public List<string> removedComponents = new List<string>();
         public bool baked;
         public string error;
+        public string errorKey;
+        public string[] errorArgs;
+    }
+
+    // 取り込む側（MMD World）が言語に合わせて出せるように、理由はキー（辞書の avatar.*）と値で返す
+    class ExportError : Exception
+    {
+        public readonly string key;
+        public readonly string[] args;
+        public ExportError(string key, params string[] args) : base(key + " " + string.Join(" / ", args))
+        {
+            this.key = key;
+            this.args = args;
+        }
     }
 
     static string Arg(string name)
@@ -59,6 +73,11 @@ public static class MmdWorldAvatarExport
         catch (Exception e)
         {
             manifest.error = e.ToString();
+            if (e is ExportError known)
+            {
+                manifest.errorKey = known.key;
+                manifest.errorArgs = known.args;
+            }
             Debug.LogException(e);
         }
         File.WriteAllText(outJson, JsonUtility.ToJson(manifest, true));
@@ -71,7 +90,7 @@ public static class MmdWorldAvatarExport
     static void Export(string file, string name, Manifest manifest)
     {
         var descriptorType = FindType("VRC.SDK3.Avatars.Components.VRCAvatarDescriptor");
-        if (descriptorType == null) throw new Exception("VRChat のアバター SDK がないプロジェクトです");
+        if (descriptorType == null) throw new ExportError("avatar.no_sdk");
 
         GameObject source;
         if (file.EndsWith(".unity"))
@@ -82,7 +101,7 @@ public static class MmdWorldAvatarExport
             // 名前はシーンのファイルを読んで推したものなので、合わなくてもシーンにアバターが1つだけならそれを使う
             if (source == null && avatars.Count == 1) source = avatars[0];
             if (source == null && avatars.Count > 1)
-                throw new Exception($"{file} に {name} という名前のアバターがありません（あるのは {string.Join("、", avatars.Select(g => g.name))}）");
+                throw new ExportError("avatar.name_not_found_list", file, name, string.Join(", ", avatars.Select(g => g.name)));
         }
         else
         {
@@ -91,7 +110,7 @@ public static class MmdWorldAvatarExport
             if (source != null && source.GetComponent(descriptorType) == null)
                 source = source.GetComponentsInChildren(descriptorType, true).Select(c => ((Component)c).gameObject).FirstOrDefault(g => string.IsNullOrEmpty(name) || g.name == name);
         }
-        if (source == null) throw new Exception($"{file} に {name} という名前のアバター（VRC Avatar Descriptor）がありません");
+        if (source == null) throw new ExportError("avatar.name_not_found", file, name);
         manifest.name = source.name;
         source.SetActive(true);
 
